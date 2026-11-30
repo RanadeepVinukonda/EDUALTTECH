@@ -1,5 +1,16 @@
 import { getSupabase } from "./supabase";
 
+let cachedToken: string | null | undefined = undefined;
+let sessionSubscribed = false;
+
+function ensureSessionWatcher() {
+  if (sessionSubscribed || typeof window === "undefined") return;
+  sessionSubscribed = true;
+  getSupabase().auth.onAuthStateChange((_event, session) => {
+    cachedToken = session?.access_token ?? null;
+  });
+}
+
 // Browser-side base for the backend API. NEXT_PUBLIC_API_BASE is inlined at
 // build time; when it's missing we fall back to the deployed backend in
 // production so the site works even if the env var is misconfigured, and to
@@ -70,8 +81,13 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
   }
   let sentAuthToken = false;
   if (opts.auth !== false) {
-    const { data } = await getSupabase().auth.getSession();
-    const token = data.session?.access_token;
+    ensureSessionWatcher();
+    let token = cachedToken;
+    if (token === undefined) {
+      const { data } = await getSupabase().auth.getSession();
+      token = data.session?.access_token ?? null;
+      cachedToken = token;
+    }
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
       sentAuthToken = true;

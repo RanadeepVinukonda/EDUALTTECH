@@ -7,6 +7,7 @@ import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { audit } from "../../lib/audit.js";
 import { assertPublicImage, uploadPublic, removePublic, contentTypeFor } from "../../lib/storage.js";
+import { fastCache } from "../../utils/cache.js";
 
 const router = Router();
 
@@ -34,19 +35,31 @@ router.get("/public/media", validate({ query: z.object({
   kind: z.string().trim().max(30).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 }) }), async (req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
+  const cacheKey = `cms:media:${JSON.stringify(req.query)}`;
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const { category, kind, limit } = req.query as unknown as { category?: string; kind?: string; limit: number };
   const assets = await prisma.mediaAsset.findMany({
     where: { ...(category ? { category } : {}), ...(kind ? { kind } : {}) },
     orderBy: { createdAt: "desc" },
     take: limit,
   });
-  res.json({ success: true, data: { assets } });
+  const payload = { success: true, data: { assets } };
+  fastCache.set(cacheKey, payload, 300_000);
+  res.json(payload);
 });
 
 router.get("/public/work", validate({ query: z.object({
   category: z.string().trim().max(60).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(24),
 }) }), async (req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
+  const cacheKey = `cms:work:${JSON.stringify(req.query)}`;
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const { category, limit } = req.query as unknown as { category?: string; limit: number };
   const items = await prisma.workItem.findMany({
     where: { isPublished: true, ...(category ? { category } : {}) },
@@ -54,39 +67,73 @@ router.get("/public/work", validate({ query: z.object({
     take: limit,
     include: { organization: { select: { id: true, slug: true, name: true, logoUrl: true } } },
   });
-  res.json({ success: true, data: { items } });
+  const payload = { success: true, data: { items } };
+  fastCache.set(cacheKey, payload, 300_000);
+  res.json(payload);
 });
 
 router.get("/public/organizations", async (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
+  const cacheKey = "cms:organizations";
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const items = await prisma.organization.findMany({
     where: { isPublished: true },
     orderBy: { name: "asc" },
     select: { id: true, slug: true, name: true, type: true, summary: true, logoUrl: true, websiteUrl: true },
   });
-  res.json({ success: true, data: { items } });
+  const payload = { success: true, data: { items } };
+  fastCache.set(cacheKey, payload, 300_000);
+  res.json(payload);
 });
 
 router.get("/public/programs", async (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
+  const cacheKey = "cms:programs";
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const items = await prisma.program.findMany({
     where: { isPublished: true },
     orderBy: { createdAt: "desc" },
     include: { organization: { select: { id: true, slug: true, name: true, logoUrl: true } } },
   });
-  res.json({ success: true, data: { items } });
+  const payload = { success: true, data: { items } };
+  fastCache.set(cacheKey, payload, 300_000);
+  res.json(payload);
 });
 
 router.get("/public/team", async (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
+  const cacheKey = "cms:team";
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const items = await prisma.teamMember.findMany({
     where: { isPublished: true },
     orderBy: { order: "asc" },
   });
-  res.json({ success: true, data: { items } });
+  const payload = { success: true, data: { items } };
+  fastCache.set(cacheKey, payload, 300_000);
+  res.json(payload);
 });
 
 // ── Admin CRUD ─────────────────────────────────────────────────────
 
 const admin = Router();
 admin.use(requireAuth, requireRole("ADMIN"));
+
+admin.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+    res.on("finish", () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        fastCache.deletePattern("cms:");
+      }
+    });
+  }
+  next();
+});
 
 admin.get("/media", async (_req, res) => {
   const assets = await prisma.mediaAsset.findMany({ orderBy: { createdAt: "desc" } });

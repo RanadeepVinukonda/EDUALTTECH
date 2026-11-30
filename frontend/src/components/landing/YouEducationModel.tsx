@@ -182,7 +182,7 @@ export default function YouEducationModel() {
         {/* Section Header: Hallmark Restraint & Posture */}
         <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 pb-8 border-b border-rule">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-brand-200/90 bg-white/90 px-3.5 py-1 text-xs font-mono font-semibold uppercase tracking-wider text-brand-900 shadow-2xs">
+            <div className="inline-flex items-center gap-2 rounded-full border border-rule bg-white/90 px-3.5 py-1 text-xs font-mono font-semibold uppercase tracking-wider text-brand-900 shadow-2xs">
               <span className="h-1.5 w-1.5 rounded-full bg-brand-600 animate-pulse" />
               The Pedagogical Blueprint · Kakinada
             </div>

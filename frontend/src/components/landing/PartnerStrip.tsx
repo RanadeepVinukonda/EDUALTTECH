@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 const PARTNERS = [
@@ -46,10 +47,11 @@ export default function PartnerStrip({
                   aria-hidden={i >= PARTNERS.length || undefined}
                   className="flex h-28 w-56 shrink-0 items-center justify-center px-6 sm:h-32 sm:w-72 sm:px-8"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src={p.src}
                     alt={p.name}
+                    width={180}
+                    height={72}
                     loading="lazy"
                     className="max-h-20 sm:max-h-24 w-auto max-w-full object-contain opacity-95 transition-all duration-300 hover:scale-105 hover:opacity-100"
                   />
@@ -65,10 +67,11 @@ export default function PartnerStrip({
                 className="flex flex-col items-center gap-3 p-5 transition"
               >
                 <div className="flex h-28 items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <Image
                     src={p.src}
                     alt={p.name}
+                    width={180}
+                    height={72}
                     loading="lazy"
                     className="max-h-20 sm:max-h-24 w-auto max-w-full object-contain opacity-95 transition duration-300 hover:scale-105 hover:opacity-100"
                   />

@@ -117,7 +117,7 @@ function sectionMeta(kind: ParsedSection["kind"]) {
       return {
         eyebrow: "Learning Goal",
         Icon: Explore,
-        cardClass: "border-brand-200/90 bg-[#ffffff] border-l-4 border-l-[#025926]",
+        cardClass: "border-rule bg-[#ffffff] border-l-4 border-l-[#025926]",
         iconClass: "border-brand-200 bg-brand-50 text-[#025926]",
       };
     case "idea":
@@ -633,7 +633,7 @@ export default function ResourceArticleReader({ article }: Props) {
 
             {/* Ecosystem Bridge: Resource -> Structured Course */}
             {article.linkedCourse && (
-              <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-6 shadow-elev1 sm:p-8">
+              <div className="rounded-2xl border border-rule bg-[#ffffff] p-6 shadow-elev1 sm:p-8">
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-700">
                   Go Deeper With a Mentor
                 </p>
@@ -642,7 +642,7 @@ export default function ResourceArticleReader({ article }: Props) {
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-2">
                   {article.linkedCourse.description ||
-                    "Master this topic with direct mentor guidance, structured projects, and an MSME Approved certificate."}
+                    "Master this topic with direct mentor guidance, structured projects, and a completion certificate."}
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-4">
                   <LinkButton href={`/courses/${article.linkedCourse.slug}`} variant="primary">

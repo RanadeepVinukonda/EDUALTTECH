@@ -7,6 +7,7 @@ import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { audit } from "../../lib/audit.js";
 import { getCourseAccess } from "../../lib/course-access.js";
+import { fastCache } from "../../utils/cache.js";
 
 const router = Router();
 
@@ -25,6 +26,12 @@ const LEARNING_PATH_SLUGS = [
 // ────────────────────────────────────────────────────────────────────
 
 router.get("/categories", async (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
+
+  const cacheKey = "resources:categories";
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const categories = await prisma.resourceCategory.findMany({
     orderBy: { order: "asc" },
     include: {
@@ -33,7 +40,7 @@ router.get("/categories", async (_req, res) => {
     },
   });
 
-  res.json({
+  const payload = {
     success: true,
     data: {
       categories: categories.map((c) => ({
@@ -41,10 +48,18 @@ router.get("/categories", async (_req, res) => {
         articleCount: c._count.articles,
       })),
     },
-  });
+  };
+  fastCache.set(cacheKey, payload, 300_000);
+  res.json(payload);
 });
 
 router.get("/learning-path", async (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
+
+  const cacheKey = "resources:learning-path";
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const categories = await prisma.resourceCategory.findMany({
     where: {
       slug: { in: [...LEARNING_PATH_SLUGS] },
@@ -97,7 +112,9 @@ router.get("/learning-path", async (_req, res) => {
     },
   });
 
-  res.json({ success: true, data: { categories } });
+  const payload = { success: true, data: { categories } };
+  fastCache.set(cacheKey, payload, 300_000);
+  res.json(payload);
 });
 
 // Public catalog endpoint for header navigation and category dropdowns
@@ -187,6 +204,7 @@ router.post(
     const category = await prisma.resourceCategory.create({
       data: { name: input.name, slug, description: input.description ?? null, icon: input.icon ?? null, order: input.order },
     });
+    fastCache.deletePattern("resources:");
     audit(req.user!.id, "resourceCategory.created", "resourceCategory", category.id, { name: category.name });
     res.status(201).json({ success: true, data: { category } });
   },
@@ -211,6 +229,7 @@ router.patch(
       where: { id: req.params.id },
       data: input as never,
     });
+    fastCache.deletePattern("resources:");
     audit(req.user!.id, "resourceCategory.updated", "resourceCategory", category.id);
     res.json({ success: true, data: { category } });
   },
@@ -218,6 +237,7 @@ router.patch(
 
 router.delete("/categories/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   await prisma.resourceCategory.delete({ where: { id: req.params.id } });
+  fastCache.deletePattern("resources:");
   audit(req.user!.id, "resourceCategory.deleted", "resourceCategory", req.params.id);
   res.json({ success: true, data: { ok: true } });
 });
@@ -249,6 +269,7 @@ router.post(
     const subcategory = await prisma.resourceSubcategory.create({
       data: { categoryId: input.categoryId, name: input.name, slug, description: input.description ?? null, order: input.order },
     });
+    fastCache.deletePattern("resources:");
     audit(req.user!.id, "resourceSubcategory.created", "resourceSubcategory", subcategory.id, { name: subcategory.name });
     res.status(201).json({ success: true, data: { subcategory } });
   },
@@ -256,6 +277,7 @@ router.post(
 
 router.delete("/subcategories/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   await prisma.resourceSubcategory.delete({ where: { id: req.params.id } });
+  fastCache.deletePattern("resources:");
   audit(req.user!.id, "resourceSubcategory.deleted", "resourceSubcategory", req.params.id);
   res.json({ success: true, data: { ok: true } });
 });
@@ -537,6 +559,7 @@ router.post("/articles", requireAuth, requireRole("ADMIN"), validate({ body: art
     },
   });
 
+  fastCache.deletePattern("resources:");
   audit(req.user!.id, "resourceArticle.created", "resourceArticle", article.id, { title: article.title });
   res.status(201).json({ success: true, data: { article } });
 });
@@ -582,6 +605,7 @@ router.patch(
       data: input as never,
     });
 
+    fastCache.deletePattern("resources:");
     audit(req.user!.id, "resourceArticle.updated", "resourceArticle", article.id);
     res.json({ success: true, data: { article } });
   },
@@ -589,6 +613,7 @@ router.patch(
 
 router.delete("/articles/:id", requireAuth, requireRole("ADMIN"), async (req, res) => {
   await prisma.resourceArticle.delete({ where: { id: req.params.id } });
+  fastCache.deletePattern("resources:");
   audit(req.user!.id, "resourceArticle.deleted", "resourceArticle", req.params.id);
   res.json({ success: true, data: { ok: true } });
 });

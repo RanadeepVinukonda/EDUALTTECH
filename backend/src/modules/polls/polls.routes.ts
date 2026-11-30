@@ -7,6 +7,7 @@ import { ApiError } from "../../utils/ApiError.js";
 import { audit } from "../../lib/audit.js";
 import { castPollVote } from "../../lib/poll-vote.js";
 import { pollSuggestLimiter } from "../../middlewares/rate-limit.js";
+import { fastCache } from "../../utils/cache.js";
 
 const router = Router();
 
@@ -22,6 +23,16 @@ const MAX_POLL_OPTIONS = 40;
 
 /** Get the currently active poll for community voting */
 router.get("/active", optionalAuth, async (req, res) => {
+  res.setHeader(
+    "Cache-Control",
+    req.user ? "private, no-cache" : "public, max-age=30, s-maxage=60, stale-while-revalidate=120",
+  );
+
+  if (!req.user) {
+    const cached = fastCache.get("polls:active:anon");
+    if (cached) return res.json(cached);
+  }
+
   const poll = await prisma.coursePoll.findFirst({
     where: { status: "OPEN" },
     orderBy: { createdAt: "desc" },
@@ -33,7 +44,9 @@ router.get("/active", optionalAuth, async (req, res) => {
   });
 
   if (!poll) {
-    return res.json({ success: true, data: { poll: null, userVotes: [] } });
+    const payload = { success: true, data: { poll: null, userVotes: [] } };
+    if (!req.user) fastCache.set("polls:active:anon", payload, 30_000);
+    return res.json(payload);
   }
 
   // Check if current user has already voted
@@ -51,7 +64,7 @@ router.get("/active", optionalAuth, async (req, res) => {
   const isAdmin = req.user?.role === "ADMIN";
   const hideResults = poll.hideResultsUntilClosed && !isAdmin;
 
-  res.json({
+  const payload = {
     success: true,
     data: {
       poll: {
@@ -68,7 +81,10 @@ router.get("/active", optionalAuth, async (req, res) => {
       userVoteOptionId: userVotes[0] ?? null,
       userVotedOptionId: userVotes[0] ?? null,
     },
-  });
+  };
+
+  if (!req.user) fastCache.set("polls:active:anon", payload, 30_000);
+  res.json(payload);
 });
 
 /** Get closed / historical polls and their outcomes */
@@ -114,6 +130,7 @@ router.post(
     const userId = req.user!.id;
 
     const result = await castPollVote(pollId, optionId, userId);
+    fastCache.deletePattern("polls:");
 
     audit(userId, "poll.voted", "coursePoll", pollId, { optionId, title: result.optionTitle });
 

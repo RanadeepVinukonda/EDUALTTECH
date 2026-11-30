@@ -106,12 +106,13 @@ export default function Hero() {
         <figure className="min-w-0">
           <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-paper-2 shadow-elev2 ring-1 ring-ink/10 lg:aspect-[5/4]">
             <Image
-              src="/media/photos/EAT3.jpg"
+              src="/media/photos/EAT3.webp"
               alt="A mentor working with students at EduAltTech"
-              width={1600}
-              height={1200}
+              width={1200}
+              height={540}
               sizes="(min-width: 1024px) 50vw, 100vw"
               priority
+              unoptimized
               className="h-full w-full object-cover"
             />
           </div>

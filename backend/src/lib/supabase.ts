@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { config } from "../config/env.js";
+import { fastCache } from "../utils/cache.js";
 
 let admin: SupabaseClient | null = null;
 let anon: SupabaseClient | null = null;
@@ -26,7 +27,15 @@ export interface AuthUser {
 
 /** Resolves a Supabase access token to its auth user, or null when invalid/expired. */
 export async function getUserByToken(token: string): Promise<AuthUser | null> {
+  const cacheKey = `auth:token:${token}`;
+  const cached = fastCache.get<AuthUser>(cacheKey);
+  if (cached) return cached;
+
   const { data, error } = await supabaseAdmin().auth.getUser(token);
   if (error || !data.user?.email) return null;
-  return { id: data.user.id, email: data.user.email };
+
+  const authUser = { id: data.user.id, email: data.user.email };
+  // Cache active token for 60 seconds to avoid repeating remote HTTP handshakes
+  fastCache.set(cacheKey, authUser, 60_000);
+  return authUser;
 }

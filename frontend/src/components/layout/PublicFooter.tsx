@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 
 
 import LinkedInIcon from "@mui/icons-material/LinkedIn";
@@ -44,23 +45,25 @@ export default function PublicFooter() {
             </p>
 
             {/* MSME Approved Trust Badge */}
-            <div className="flex max-w-[300px] items-center gap-3.5 rounded-xl border border-brand-200/80 bg-[#ffffff] p-3.5 shadow-elev1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+            <div className="flex max-w-[300px] items-center gap-3.5 rounded-xl border border-rule bg-[#ffffff] p-3.5 shadow-elev1">
+              <Image
                 src="/media/logos/msme-seeklogo.png"
                 alt="MSME Government of India"
                 className="h-11 w-auto shrink-0 object-contain"
                 width={44}
                 height={44}
+                loading="lazy"
               />
               <div className="min-w-0">
-                <div className="text-[10px] font-mono font-semibold uppercase tracking-wider text-brand-700">
+                <div className="text-[10px] font-mono font-semibold uppercase tracking-wider text-muted">
                   Govt. of India
                 </div>
                 <div className="text-xs font-bold text-ink">MSME Approved Enterprise</div>
                 <div className="text-[11px] leading-tight text-muted">Ministry of MSME Registered</div>
               </div>
             </div>
+
+
           </div>
 
           <div className="lg:col-span-2">

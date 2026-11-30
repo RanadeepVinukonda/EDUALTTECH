@@ -6,7 +6,6 @@ import PublicFooter from "./PublicFooter";
 import OfflineBanner from "@/components/ui/OfflineBanner";
 import DashboardShell from "@/components/app/DashboardShell";
 import { useAuth } from "@/components/app/AuthProvider";
-import Spinner from "@/components/ui/Spinner";
 
 // Auth transitions render with no page chrome at all.
 const AUTH_BARE = [
@@ -44,20 +43,13 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
 
   if (AUTH_BARE.some(matches)) return bare;
 
-  if (loading) {
-    return (
-      <>
-        <OfflineBanner />
-        <main id="main" className="grid flex-1 place-items-center">
-          <Spinner label="Checking your session..." />
-        </main>
-      </>
-    );
-  }
+  // Checkout and other auth-flow pages render their own shell immediately.
+  if (AUTH_FLOW.some(matches)) return bare;
 
-  // Signed-in users see their own workspace nav on every page - never the
-  // marketing header. Public routes still keep the footer.
-  if (user) {
+  // Never block public pages on the auth check. They are static/cached HTML,
+  // so render the normal header and footer right away; signed-in users swap
+  // to the workspace shell once their profile resolves.
+  if (!loading && user) {
     return (
       <>
         <OfflineBanner />
@@ -66,8 +58,6 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
       </>
     );
   }
-
-  if (AUTH_FLOW.some(matches)) return bare;
 
   return (
     <>

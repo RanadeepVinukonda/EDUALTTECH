@@ -16,19 +16,19 @@ const FEATURES: Feature[] = [
     id: "Find your course",
     title: "Find your course",
     content: "Review course details before enrolling.",
-    image: "/media/photos/find course.jpg",
+    image: "/media/photos/find course.webp",
   },
   {
     id: "Start learning",
     title: "Start learning",
     content: "Create an account to enroll; free open notes require no login.",
-    image: "/media/photos/enroll.jpg",
+    image: "/media/photos/enroll.webp",
   },
   {
     id: "Learn with mentors",
     title: "Learn with mentors",
     content: "Submit projects, get feedback, and meet with your course mentor.",
-    image: "/media/photos/start learning.jpg",
+    image: "/media/photos/start learning.webp",
   },
 ];
 
@@ -110,14 +110,22 @@ export default function Pathway() {
           </ol>
 
           <div className="relative min-h-[280px] min-w-0 overflow-hidden rounded-2xl bg-slate-200 md:min-h-[390px]">
-            <Image
-              key={current}
-              src={FEATURES[current].image}
-              alt={FEATURES[current].title}
-              fill
-              sizes="(min-width: 768px) 65vw, 100vw"
-              className="object-cover"
-            />
+            {FEATURES.map((feature, index) => (
+              <Image
+                key={feature.id}
+                src={feature.image}
+                alt={index === current ? feature.title : ""}
+                aria-hidden={index !== current}
+                fill
+                sizes="(min-width: 768px) 65vw, 100vw"
+                className={cn(
+                  "object-cover transition-opacity duration-700 ease-in-out",
+                  index === current ? "opacity-100" : "opacity-0",
+                )}
+                {...(index === 0 ? { priority: true } : { loading: "eager" })}
+                unoptimized
+              />
+            ))}
             <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-ink-900/80 p-5 text-white sm:p-7">
               <div>
                 <p className="text-sm font-medium text-white/75">

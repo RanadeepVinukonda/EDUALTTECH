@@ -1,15 +1,11 @@
-import { headers } from "next/headers";
+// Canonical origin for metadata, OG tags, sitemap and structured data.
+// Keep this free of request-scoped APIs (headers/cookies) so pages can be
+// statically generated/cached instead of being rendered on every request.
+// Set APP_BASE_URL at build time for a custom domain; otherwise use the
+// production site URL as a safe default.
+const DEFAULT_SITE_URL = "https://www.edualttech.com";
 
-/**
- * Absolute site origin for canonical/OG/sitemap URLs.
- * Prefers APP_BASE_URL; otherwise derives from the incoming request so deployed
- * sites never emit localhost links.
- */
 export async function siteUrl(): Promise<string> {
-  const configured = process.env.APP_BASE_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, "");
-  const h = await headers().catch(() => null);
-  const proto = h?.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? "http";
-  const host = h?.get("x-forwarded-host")?.split(",")[0]?.trim() ?? h?.get("host") ?? "localhost:3000";
-  return `${proto}://${host}`;
+  const configured = process.env.APP_BASE_URL?.trim() || DEFAULT_SITE_URL;
+  return configured.replace(/\/+$/, "");
 }

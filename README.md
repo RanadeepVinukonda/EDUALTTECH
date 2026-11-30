@@ -57,6 +57,10 @@ File uploads (resource library, per-user quota) go to Supabase Storage - set
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and create a public bucket named
 `resources`. See `.env.example` for per-file and per-user limits.
 
+## Deployment
+
+Render runs both apps as native Node web services (no Docker config in this repo). For free CDN caching, image optimization and cold-start protection, follow [docs/CLOUDFLARE_SETUP.md](docs/CLOUDFLARE_SETUP.md).
+
 ## Checks
 
 ```bash

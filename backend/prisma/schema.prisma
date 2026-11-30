@@ -226,6 +226,8 @@ model Course {
   recommendedResources ResourceArticle[] @relation("CourseRecommendedResource")
 
   @@index([status, createdAt])
+  @@index([status, category])
+  @@index([status, type])
   @@index([category])
   @@index([type])
   @@index([createdById])
@@ -342,6 +344,8 @@ model CourseParticipant {
   progress   LessonProgress[]
 
   @@unique([courseId, userId])
+  @@index([userId, role, status])
+  @@index([courseId, role, status])
   @@index([userId, role])
   @@index([courseId, role])
   @@index([mentorUserId])
@@ -490,6 +494,7 @@ model Notification {
   createdAt   DateTime @default(now())
 
   @@index([recipientId, createdAt])
+  @@index([recipientId, readAt])
   @@index([courseId])
 }
 

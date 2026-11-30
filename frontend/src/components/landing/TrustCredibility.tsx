@@ -1,11 +1,12 @@
 import Link from "next/link";
+import Image from "next/image";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import PartnerStrip from "./PartnerStrip";
 
 const MSME_HIGHLIGHTS = [
   "Govt. of India Registered",
-  "MSME Verified Certificates",
+  "Verified Certificates",
   "Trusted by Partner Schools",
 ];
 
@@ -17,17 +18,17 @@ export default function TrustCredibility() {
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Prestigious MSME Accreditation Spotlight */}
-        <div className="overflow-hidden rounded-2xl border border-brand-200/90 bg-[#ffffff] shadow-elev2">
+        <div className="overflow-hidden rounded-2xl border border-rule bg-[#ffffff] shadow-elev2">
           <div className="flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
             <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-brand-100 bg-paper p-3 shadow-elev1 sm:h-24 sm:w-24">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-rule bg-paper p-3 shadow-elev1 sm:h-24 sm:w-24">
+                <Image
                   src="/media/logos/msme-seeklogo.png"
                   alt="Ministry of MSME, Government of India"
                   className="h-full w-full object-contain"
                   width={80}
                   height={80}
+                  loading="lazy"
                 />
               </div>
 
@@ -56,7 +57,7 @@ export default function TrustCredibility() {
                 href="/courses"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
               >
-                Explore certified courses
+                Explore courses
                 <ArrowForward sx={{ fontSize: 16 }} aria-hidden />
               </Link>
               <Link

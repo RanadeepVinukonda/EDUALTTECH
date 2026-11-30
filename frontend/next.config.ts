@@ -42,25 +42,98 @@ const securityHeaders: Array<[string, string]> = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  compress: true,
+  poweredByHeader: false,
+  // Monorepo root: lockfiles live at both root and frontend. This keeps
+  // output file tracing correct on Render and silences Next's inference warning.
+  outputFileTracingRoot: resolve(process.cwd(), ".."),
   eslint: {
     ignoreDuringBuilds: true,
   },
   experimental: {
     cpus: 1,
     webpackBuildWorker: false,
+    optimizePackageImports: [
+      "@mui/icons-material",
+      "framer-motion",
+      "@supabase/supabase-js",
+    ],
+  },
+  compiler: {
+    removeConsole: isProd ? { exclude: ["error", "warn"] } : false,
   },
   env: {
     NEXT_PUBLIC_SUPABASE_URL: combinedEnv.NEXT_PUBLIC_SUPABASE_URL ?? "",
     NEXT_PUBLIC_SUPABASE_ANON_KEY: combinedEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 31536000,
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     remotePatterns: [
-      { protocol: "https", hostname: "*.supabase.co" },
+      { protocol: "https", hostname: "**.supabase.co" },
       { protocol: "https", hostname: "images.pexels.com" },
+      { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "**.amazonaws.com" },
+      { protocol: "https", hostname: "**.googleusercontent.com" },
     ],
   },
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders.map(([key, value]) => ({ key, value })) }];
+    return [
+      { source: "/(.*)", headers: securityHeaders.map(([key, value]) => ({ key, value })) },
+      {
+        source: "/media/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/fonts/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      // Marketing pages are fully static. Let Cloudflare cache the HTML at the
+      // edge so even a sleeping Render service doesn't slow the first visitor.
+      {
+        source: "/",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/(about|services|courses|faq|mentor|partners|polls|resources|team|privacy|terms|refund-policy|contact|complete-registration|forgot-password|reset-password|onboarding)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      // Public detail pages change with CMS data; keep a shorter edge TTL.
+      {
+        source: "/courses/:slug",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=300, stale-while-revalidate=3600",
+          },
+        ],
+      },
+      {
+        source: "/resources/:slug",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=300, stale-while-revalidate=3600",
+          },
+        ],
+      },
+    ];
   },
   async rewrites() {
     // Proxy API calls in development to avoid CORS setup friction.

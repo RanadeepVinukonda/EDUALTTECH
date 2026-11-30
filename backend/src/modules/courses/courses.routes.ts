@@ -8,6 +8,7 @@ import { audit } from "../../lib/audit.js";
 import { getCourseAccess, assertCourseOwner, assertCourseParticipant, type CourseAccess } from "../../lib/course-access.js";
 import { enrollFree } from "../../lib/enrollment.js";
 import { mentorCapacityDefault } from "../../lib/settings.js";
+import { fastCache } from "../../utils/cache.js";
 
 const router = Router();
 
@@ -31,6 +32,14 @@ router.get("/", optionalAuth, validate({ query: z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 }) }), async (req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=600");
+
+  const cacheKey = `courses:catalog:${JSON.stringify(req.query)}`;
+  const cached = fastCache.get(cacheKey);
+  if (cached) {
+    return res.json(cached);
+  }
+
   const { q, category, type, sort, page, limit } = req.query as unknown as {
     q?: string; category?: string; type?: string; sort?: string; page: number; limit: number;
   };
@@ -73,17 +82,27 @@ router.get("/", optionalAuth, validate({ query: z.object({
     mentorNames: participants.map((m) => `${m.user.firstName} ${m.user.lastName}`.trim()),
   }));
 
-  res.json({ success: true, data: { items, total, page, limit, hasMore: page * limit < total } });
+  const payload = { success: true, data: { items, total, page, limit, hasMore: page * limit < total } };
+  fastCache.set(cacheKey, payload, 60_000);
+  res.json(payload);
 });
 
 router.get("/categories", async (_req, res) => {
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
+
+  const cacheKey = "courses:categories";
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const rows = await prisma.course.findMany({
     where: { status: "PUBLISHED", category: { not: "" }, NOT: { features: { has: RESOURCE_FEATURE } } },
     distinct: ["category"],
     select: { category: true },
     orderBy: { category: "asc" },
   });
-  res.json({ success: true, data: { categories: rows.map((r) => r.category).filter(Boolean) } });
+  const payload = { success: true, data: { categories: rows.map((r) => r.category).filter(Boolean) } };
+  fastCache.set(cacheKey, payload, 300_000);
+  res.json(payload);
 });
 
 // ── My courses ─────────────────────────────────────────────────────
@@ -483,6 +502,7 @@ router.post("/", requireAuth, validate({ body: courseBody }), async (req, res) =
     return created;
   });
 
+  fastCache.deletePattern("courses:");
   audit(req.user!.id, "course.created", "course", course.id, { title: course.title });
   res.status(201).json({ success: true, data: { course } });
 });
@@ -525,6 +545,7 @@ router.patch("/:id", requireAuth, validate({ body: courseBody.partial().omit({ i
   }
 
   const updated = await prisma.course.update({ where: { id: course.id }, data: data as never });
+  fastCache.deletePattern("courses:");
   if (status && status !== course.status) {
     audit(req.user!.id, `course.${status.toLowerCase()}`, "course", course.id, { from: course.status, to: status });
   }
@@ -544,6 +565,7 @@ router.delete("/:id", requireAuth, async (req, res) => {
   if (participants > 0) throw ApiError.conflict("Enrolled participants exist - archive the course instead", "HAS_PARTICIPANTS");
 
   await prisma.course.delete({ where: { id: course.id } });
+  fastCache.deletePattern("courses:");
   audit(req.user!.id, "course.deleted", "course", course.id, { title: course.title });
   res.json({ success: true, data: { ok: true } });
 });

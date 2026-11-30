@@ -20,16 +20,19 @@ export const viewport: Viewport = {
 const sora = localFont({
   src: "./fonts/sora-latin.woff2",
   variable: "--font-sora",
+  display: "swap",
   fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 const inter = localFont({
   src: "./fonts/inter-latin.woff2",
   variable: "--font-inter",
+  display: "swap",
   fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 const jetbrains = localFont({
   src: "./fonts/jetbrains-mono-latin.woff2",
   variable: "--font-jetbrains",
+  display: "swap",
   fallback: ["ui-monospace", "monospace"],
 });
 
@@ -141,6 +144,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en" suppressHydrationWarning className={`${sora.variable} ${inter.variable} ${jetbrains.variable}`}>
+      <head>
+        <link rel="preconnect" href="https://edualttech.onrender.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://images.pexels.com" />
+        <link rel="dns-prefetch" href="https://edualttech.onrender.com" />
+        <link rel="dns-prefetch" href="https://images.pexels.com" />
+      </head>
       <body suppressHydrationWarning className="flex min-h-dvh flex-col font-sans">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
         <AuthProvider>

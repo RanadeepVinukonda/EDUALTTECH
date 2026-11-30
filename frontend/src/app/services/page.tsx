@@ -25,14 +25,14 @@ export const metadata: Metadata = {
 const INTRO_HIGHLIGHTS = [
   "Courses & tuition",
   "Free open modules",
-  "MSME Approved Certificates",
+  "Completion Certificates",
   "Paid mentoring",
 ];
 
 const AUDIENCES = [
   {
     label: "For Learners",
-    detail: "Mentor-led courses, MSME certificates & free open notes",
+    detail: "Mentor-led courses, completion certificates & free open notes",
     href: "/courses",
   },
   {
@@ -74,12 +74,11 @@ const SERVICES = [
   },
   {
     title: "Certificates",
-    body: "Finish a course and its projects to earn an MSME Approved certificate from a Govt. of India registered enterprise reflecting the real work you completed.",
-    tag: "MSME Approved",
+    body: "Finish a course and its projects to earn a verified completion certificate reflecting the real work you completed.",
+    tag: "Verified",
     Icon: WorkspacePremium,
-    msme: true,
     href: "/courses",
-    cta: "View certified courses",
+    cta: "Explore courses",
   },
   {
     title: "Tuition",
@@ -216,7 +215,7 @@ export default function ServicesPage() {
               <div className="overflow-hidden rounded-2xl border border-rule bg-[#ffffff] shadow-elev2">
                 <div className="border-b border-rule bg-paper/60 p-5 sm:p-6">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-brand-100 bg-[#ffffff] p-2 shadow-elev1 sm:h-24 sm:w-24">
+                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-rule bg-[#ffffff] p-2 shadow-elev1 sm:h-24 sm:w-24">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/media/logos/msme-seeklogo.png"
@@ -284,25 +283,17 @@ export default function ServicesPage() {
           </div>
 
           <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {SERVICES.map(({ title, body, tag, Icon, msme, href, cta }, i) => (
+            {SERVICES.map(({ title, body, tag, Icon, href, cta }, i) => (
               <li
                 key={title}
-                className={`group flex flex-col rounded-2xl border bg-[#ffffff] p-6 shadow-elev1 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-elev2 sm:p-7 ${
-                  msme ? "border-brand-300/90" : "border-rule"
-                }`}
+                className="group flex flex-col rounded-2xl border border-rule bg-[#ffffff] p-6 shadow-elev1 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-elev2 sm:p-7"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-brand-200/80 bg-gradient-to-br from-brand-50 to-brand-100/70 text-brand-700">
+                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-rule bg-paper-2 text-brand-700">
                     <Icon fontSize="small" aria-hidden />
                   </span>
                   <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                        msme
-                          ? "border-brand-200 bg-brand-50 text-brand-800"
-                          : "border-rule bg-paper-2 text-ink-2"
-                      }`}
-                    >
+                    <span className="rounded-full border border-rule bg-paper-2 px-2.5 py-0.5 text-[11px] font-semibold text-ink-2">
                       {tag}
                     </span>
                     <span className="font-mono text-xs font-semibold text-muted">
@@ -315,20 +306,6 @@ export default function ServicesPage() {
                   {title}
                 </h3>
                 <p className="mt-2.5 flex-1 text-sm leading-relaxed text-ink-2">{body}</p>
-
-                {msme && (
-                  <div className="mt-4 inline-flex w-fit items-center gap-2.5 rounded-full border border-brand-200 bg-brand-50 px-3.5 py-1.5 text-xs font-semibold text-brand-900">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/media/logos/msme-seeklogo.png"
-                      alt="MSME Government of India"
-                      className="h-6 w-auto shrink-0 object-contain"
-                      width={24}
-                      height={24}
-                    />
-                    <span>Govt. of India Registered Enterprise</span>
-                  </div>
-                )}
 
                 <div className="mt-5 border-t border-rule/70 pt-4">
                   <Link

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 export default function BrandLogo({
@@ -13,12 +14,12 @@ export default function BrandLogo({
 }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <Image
         src="/media/brand/logo.png"
         alt="EduAltTech"
-        width={432}
-        height={436}
+        width={32}
+        height={32}
+        priority
         className={cn("h-8 w-auto", onDark && "brightness-0 invert")}
       />
       {withWordmark && (

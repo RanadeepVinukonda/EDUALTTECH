@@ -173,7 +173,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
             )}
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
               <WorkspacePremium sx={{ fontSize: 14 }} className="text-white" aria-hidden />
-              MSME Approved Certificate
+              Completion Certificate
             </span>
           </div>
 
@@ -507,27 +507,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
 
             <div className="p-5 sm:p-6">
               <CourseActions courseId={course.id} slug={course.slug} pricePaise={course.pricePaise} currency={course.currency} />
-
-              {/* Prominent MSME Approved Certificate Badge */}
-              <div className="mt-5 flex items-center gap-3.5 rounded-xl border border-brand-200/90 bg-brand-50/70 p-3.5 shadow-elev1">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-brand-100 bg-[#ffffff] p-1.5 shadow-xs">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/media/logos/msme-seeklogo.png"
-                    alt="MSME Government of India"
-                    className="h-full w-full object-contain"
-                    width={48}
-                    height={48}
-                  />
-                </div>
-                <div className="min-w-0 leading-snug">
-                  <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-brand-700">
-                    Govt. of India Registered
-                  </span>
-                  <span className="block text-xs font-bold text-ink">MSME Approved Certificate</span>
-                  <span className="block text-[11px] text-ink-2">Included upon completion</span>
-                </div>
-              </div>
 
               <dl className="mt-5 divide-y divide-rule border-y border-rule text-sm">
                 {course.enrolledCount > 0 && (

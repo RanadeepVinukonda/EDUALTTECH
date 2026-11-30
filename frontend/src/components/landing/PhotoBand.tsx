@@ -1,7 +1,7 @@
 const PHOTOS = [
-  { src: "/media/photos/EAT2.jpg", alt: "A teaching session at EduAltTech" },
-  { src: "/media/photos/EAT3.jpg", alt: "A mentor working with learners at EduAltTech" },
-  { src: "/media/photos/EAT4.jpg", alt: "A learner at work during an EduAltTech session" },
+  { src: "/media/photos/EAT2.webp", alt: "A teaching session at EduAltTech" },
+  { src: "/media/photos/EAT3.webp", alt: "A mentor working with learners at EduAltTech" },
+  { src: "/media/photos/EAT4.webp", alt: "A learner at work during an EduAltTech session" },
 ];
 
 /**
