@@ -165,7 +165,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     if (loading) return;
     if (!user) {
       if (isSigningOut()) return;
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      const search = typeof window !== "undefined" ? window.location.search : "";
+      router.replace(`/login?next=${encodeURIComponent(`${pathname}${search}`)}`);
       return;
     }
     if (!user.onboardingDone) {

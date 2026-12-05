@@ -16,7 +16,6 @@ import Select from "@/components/ui/Select";
 import { buttonClass } from "@/components/ui/Button";
 import SubmitApplicationButton from "@/components/ui/SubmitApplicationButton";
 import { useAuth } from "./AuthProvider";
-import MobileVerification from "./MobileVerification";
 
 interface CourseOption {
   id: string;
@@ -55,7 +54,6 @@ export default function ApplicationForm({ initialCourseSlug }: { initialCourseSl
   const [useProfileResume, setUseProfileResume] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [needsMobile, setNeedsMobile] = useState(false);
   const [busy, setBusy] = useState(false);
   const submitted = useRef(false);
   const { user } = useAuth();
@@ -119,7 +117,6 @@ export default function ApplicationForm({ initialCourseSlug }: { initialCourseSl
 
     setBusy(true);
     setSubmitError(null);
-    setNeedsMobile(false);
     try {
       const payload: {
         courseId: string;
@@ -146,9 +143,7 @@ export default function ApplicationForm({ initialCourseSlug }: { initialCourseSl
       router.push(slug ? `/courses/${slug}` : `/dashboard/mentor/applications/${application.id}`);
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.code === "MOBILE_VERIFICATION_REQUIRED") {
-          setNeedsMobile(true);
-        } else if (err.code === "APPLICATION_EXISTS" || err.code === "ALREADY_PARTICIPANT") {
+        if (err.code === "APPLICATION_EXISTS" || err.code === "ALREADY_PARTICIPANT") {
           notifyError(err.message);
           setCourseId("");
           setResume(null);
@@ -171,29 +166,6 @@ export default function ApplicationForm({ initialCourseSlug }: { initialCourseSl
   if (loadError) return <ErrorState message={loadError} onRetry={() => void load()} />;
   if (!courses || !apps) return <Spinner label="Loading application form…" />;
 
-  if (user && !user.mobileVerifiedAt) {
-    return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-        <header className="border-b border-slate-200 pb-5">
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink-900">Apply to mentor</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Share your expertise; a reviewer assesses applications before teaching access.
-          </p>
-        </header>
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-5">
-          <p className="font-semibold text-amber-900">Verify your mobile number to continue</p>
-          <p className="mt-1 text-sm text-amber-800">
-            We ask you to verify your mobile number before applying to mentor. After verification,
-            you can continue with the application.
-          </p>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-paper p-5">
-          <MobileVerification />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <header className="border-b border-slate-200 pb-5">
@@ -203,15 +175,6 @@ export default function ApplicationForm({ initialCourseSlug }: { initialCourseSl
           before teaching access is granted.
         </p>
       </header>
-
-      {needsMobile && (
-        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Verify your mobile number before applying.{" "}
-          <Link href="/dashboard/settings" className="font-semibold underline">
-            Go to settings
-          </Link>
-        </p>
-      )}
 
       {available.length === 0 ? (
         <p className="rounded-lg border border-slate-200 bg-paper p-5 text-sm text-slate-600">

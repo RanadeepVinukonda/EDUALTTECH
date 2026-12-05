@@ -6,7 +6,7 @@ import { uploadPrivate, signedUrl, assertUploadable, contentTypeFor, removePriva
 import { sendEmail, layout, escapeHtml } from "../../lib/email.js";
 import { audit } from "../../lib/audit.js";
 import { formatDateTime } from "../../lib/time.js";
-import { requireAuth, requireRole, requireVerifiedMobile } from "../../middlewares/auth.js";
+import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
 
@@ -23,12 +23,11 @@ const fileMeta = z.object({
   data: z.string().min(16), // base64
 });
 
-// ── Submit application (verified mobile, spec §7) ──────────────────
+// ── Submit application ─────────────────────────────────────────────
 
 router.post(
   "/",
   requireAuth,
-  requireVerifiedMobile,
   validate({
     body: z.object({
       courseId: z.string().min(1),

@@ -480,7 +480,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                 </p>
                 <div className="mt-5">
                   <Link
-                    href="/mentor"
+                    href={`/dashboard/mentor/apply?course=${encodeURIComponent(course.slug)}`}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2 text-xs font-semibold text-brand-800 transition-colors hover:bg-brand-100"
                   >
                     Apply to mentor this course
