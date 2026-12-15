@@ -13,10 +13,30 @@ import Spinner from "@/components/ui/Spinner";
 
 type NotificationFilter = "all" | "unread";
 
-export default function NavigationNotifications() {
+interface NavigationNotificationsProps {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export default function NavigationNotifications({
+  open: openProp,
+  onOpenChange,
+}: NavigationNotificationsProps) {
   const pathname = usePathname();
   const rootRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = openProp !== undefined;
+  const open = isControlled ? openProp : internalOpen;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (isControlled) {
+        onOpenChange?.(next);
+      } else {
+        setInternalOpen(next);
+      }
+    },
+    [isControlled, onOpenChange],
+  );
   const [selected, setSelected] = useState<NotificationFilter>("all");
   const [items, setItems] = useState<NotificationItem[] | null>(null);
   const [unread, setUnread] = useState(0);
@@ -46,10 +66,10 @@ export default function NavigationNotifications() {
 
   useEffect(() => {
     setOpen(false);
-  }, [pathname]);
+  }, [pathname, setOpen]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || isControlled) return;
     const onPointerDown = (event: MouseEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -62,7 +82,7 @@ export default function NavigationNotifications() {
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, isControlled, setOpen]);
 
   async function markRead(notification: NotificationItem) {
     if (notification.readAt || busy) return;
@@ -103,7 +123,7 @@ export default function NavigationNotifications() {
   const filteredItems = (items ?? []).filter((item) => selected === "all" || !item.readAt);
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} data-dropdown-root className="relative">
       <button
         type="button"
         onClick={() => {

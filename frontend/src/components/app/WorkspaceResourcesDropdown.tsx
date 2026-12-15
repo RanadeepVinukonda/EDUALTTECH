@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import Search from "@mui/icons-material/Search";
@@ -12,16 +12,20 @@ import { cn } from "@/lib/cn";
 
 interface Props {
   pathname: string;
+  open: boolean;
+  onToggle: () => void;
   onNavigate: () => void;
   mobile?: boolean;
 }
 
 export default function WorkspaceResourcesDropdown({
   pathname,
+  open,
+  onToggle,
   onNavigate,
   mobile = false,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const panelId = useId();
   const [term, setTerm] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
@@ -87,13 +91,15 @@ export default function WorkspaceResourcesDropdown({
     .slice(0, 6);
 
   return (
-    <details
-      className={cn("group", !mobile && "relative")}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary
+    <div data-dropdown-root className={cn(!mobile && "relative")}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-controls={panelId}
         className={cn(
-          "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden",
+          "flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
           active ? "bg-paper-2 font-semibold text-accent" : "text-ink-2 hover:bg-paper-2 hover:text-ink",
           mobile && "w-full",
         )}
@@ -102,17 +108,19 @@ export default function WorkspaceResourcesDropdown({
         <ExpandMore
           fontSize="small"
           aria-hidden
-          className="text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          className={cn("text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")}
         />
-      </summary>
-      <div
-        className={cn(
-          "z-50 rounded-lg border border-rule bg-paper p-3 shadow-elev2",
-          mobile
-            ? "ml-3 mt-1 border-y-0 border-r-0 border-l-2 border-l-rule shadow-none"
-            : "absolute left-0 top-[calc(100%+0.5rem)] w-[min(24rem,calc(100vw-2rem))]",
-        )}
-      >
+      </button>
+      {open && (
+        <div
+          id={panelId}
+          className={cn(
+            "z-50 rounded-lg border border-rule bg-paper p-3 shadow-elev2",
+            mobile
+              ? "ml-3 mt-1 border-y-0 border-r-0 border-l-2 border-l-rule shadow-none"
+              : "absolute left-0 top-[calc(100%+0.5rem)] w-[min(24rem,calc(100vw-2rem))]",
+          )}
+        >
         <label htmlFor={searchId} className="sr-only">
           Search tutorials
         </label>
@@ -185,7 +193,8 @@ export default function WorkspaceResourcesDropdown({
         >
           Browse all learning paths
         </Link>
-      </div>
-    </details>
+        </div>
+      )}
+    </div>
   );
 }

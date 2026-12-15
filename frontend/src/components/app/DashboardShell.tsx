@@ -107,11 +107,15 @@ function WorkspaceLink({
 
 function WorkspaceDropdown({
   group,
+  open,
+  onToggle,
   isActive,
   onNavigate,
   mobile = false,
 }: {
   group: NavGroup;
+  open: boolean;
+  onToggle: () => void;
   isActive: (link: NavLink) => boolean;
   onNavigate: () => void;
   mobile?: boolean;
@@ -119,10 +123,14 @@ function WorkspaceDropdown({
   const active = group.items.some(isActive);
 
   return (
-    <details className={cn("group", !mobile && "relative")}>
-      <summary
+    <div data-dropdown-root className={cn(!mobile && "relative")}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-haspopup="menu"
         className={cn(
-          "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden",
+          "flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
           active ? "bg-paper-2 font-semibold text-accent" : "text-ink-2 hover:bg-paper-2 hover:text-ink",
           mobile && "w-full",
         )}
@@ -131,22 +139,25 @@ function WorkspaceDropdown({
         <ExpandMore
           fontSize="small"
           aria-hidden
-          className="text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          className={cn("text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")}
         />
-      </summary>
-      <div
-        className={cn(
-          "z-50 min-w-52 rounded-lg border border-rule bg-paper p-1.5 shadow-elev2",
-          mobile
-            ? "ml-3 mt-1 border-y-0 border-r-0 border-l-2 border-l-rule shadow-none"
-            : "absolute left-0 top-[calc(100%+0.5rem)]",
-        )}
-      >
-        {group.items.map((link) => (
-          <WorkspaceLink key={link.href} link={link} active={isActive(link)} onNavigate={onNavigate} />
-        ))}
-      </div>
-    </details>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className={cn(
+            "z-50 min-w-52 rounded-lg border border-rule bg-paper p-1.5 shadow-elev2",
+            mobile
+              ? "ml-3 mt-1 border-y-0 border-r-0 border-l-2 border-l-rule shadow-none"
+              : "absolute left-0 top-[calc(100%+0.5rem)]",
+          )}
+        >
+          {group.items.map((link) => (
+            <WorkspaceLink key={link.href} link={link} active={isActive(link)} onNavigate={onNavigate} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -157,9 +168,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   const isAdmin = user?.role === "ADMIN";
   const signingOut = isSigningOut();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+  const menuOpen = openMenu === "account";
 
   useEffect(() => {
     if (loading) return;
@@ -175,18 +187,20 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   }, [loading, user, pathname, router, isSigningOut]);
 
   useEffect(() => {
-    const closeMenus = () => {
-      setMenuOpen(false);
-      setMobileNavOpen(false);
-      headerRef.current?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach((details) => {
-        details.open = false;
-      });
-    };
     const onPointerDown = (event: MouseEvent) => {
-      if (!headerRef.current?.contains(event.target as Node)) closeMenus();
+      const target = event.target as Element | null;
+      if (!target?.closest("[data-dropdown-root]")) {
+        setOpenMenu(null);
+      }
+      if (!headerRef.current?.contains(target)) {
+        setMobileNavOpen(false);
+      }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenus();
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        setMobileNavOpen(false);
+      }
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -197,11 +211,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   }, []);
 
   useEffect(() => {
-    setMenuOpen(false);
+    setOpenMenu(null);
     setMobileNavOpen(false);
-    headerRef.current?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach((details) => {
-      details.open = false;
-    });
   }, [pathname]);
 
   if (loading || !user) {
@@ -220,11 +231,12 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     link.exact || link.href === "/dashboard"
       ? pathname === link.href
       : pathname === link.href || pathname.startsWith(`${link.href}/`);
+  const toggleMenu = (key: string) => {
+    setOpenMenu((current) => (current === key ? null : key));
+  };
   const closeNavigation = () => {
+    setOpenMenu(null);
     setMobileNavOpen(false);
-    headerRef.current?.querySelectorAll<HTMLDetailsElement>("details[open]").forEach((details) => {
-      details.open = false;
-    });
   };
 
   return (
@@ -240,22 +252,35 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               <WorkspaceLink key={link.href} link={link} active={isActive(link)} onNavigate={closeNavigation} />
             ))}
             {!isAdmin && (
-              <WorkspaceResourcesDropdown pathname={pathname} onNavigate={closeNavigation} />
-            )}
-            {groups.map((group) => (
-              <WorkspaceDropdown
-                key={group.label}
-                group={group}
-                isActive={isActive}
+              <WorkspaceResourcesDropdown
+                pathname={pathname}
+                open={openMenu === "resources"}
+                onToggle={() => toggleMenu("resources")}
                 onNavigate={closeNavigation}
               />
-            ))}
+            )}
+            {groups.map((group) => {
+              const key = `group:${group.label}`;
+              return (
+                <WorkspaceDropdown
+                  key={group.label}
+                  group={group}
+                  open={openMenu === key}
+                  onToggle={() => toggleMenu(key)}
+                  isActive={isActive}
+                  onNavigate={closeNavigation}
+                />
+              );
+            })}
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
-            <NavigationNotifications />
+            <NavigationNotifications
+              open={openMenu === "notifications"}
+              onOpenChange={(next) => setOpenMenu(next ? "notifications" : null)}
+            />
 
-            <div className="relative">
+            <div data-dropdown-root className="relative">
               <button
                 type="button"
                 aria-label={`${user.name} account menu`}
@@ -263,7 +288,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 aria-expanded={menuOpen}
                 disabled={signingOut}
                 onClick={() => {
-                  setMenuOpen((value) => !value);
+                  toggleMenu("account");
                 }}
                 className="flex min-h-11 items-center gap-1.5 rounded-full p-1 pr-2 transition-colors hover:bg-paper-2 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-55"
               >
@@ -281,7 +306,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               {menuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 w-60 overflow-hidden rounded-lg border border-rule bg-paper py-1.5 shadow-elev3"
+                  className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-lg border border-rule bg-paper py-1.5 shadow-elev3"
                 >
                   <div className="border-b border-rule px-4 pb-3 pt-2">
                     <div className="flex items-center justify-between gap-2">
@@ -294,21 +319,21 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                     <Link
                       href="/dashboard/admin"
                       role="menuitem"
-                      onClick={() => setMenuOpen(false)}
+                      onClick={() => setOpenMenu(null)}
                       className="block min-h-11 px-4 py-3 text-sm text-ink-2 transition-colors hover:bg-paper-2 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
                       Admin console
                     </Link>
                   )}
                   {!isAdmin && (
-                    <Link href="/dashboard/profile" role="menuitem" onClick={() => setMenuOpen(false)} className="block min-h-11 px-4 py-3 text-sm text-ink-2 transition-colors hover:bg-paper-2 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                    <Link href="/dashboard/profile" role="menuitem" onClick={() => setOpenMenu(null)} className="block min-h-11 px-4 py-3 text-sm text-ink-2 transition-colors hover:bg-paper-2 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
                       Profile
                     </Link>
                   )}
                   <Link
                     href={isAdmin ? "/dashboard/admin/settings" : "/dashboard/settings"}
                     role="menuitem"
-                    onClick={() => setMenuOpen(false)}
+                    onClick={() => setOpenMenu(null)}
                     className="block min-h-11 px-4 py-3 text-sm text-ink-2 transition-colors hover:bg-paper-2 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     Settings
@@ -329,7 +354,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
             <button
               type="button"
-              onClick={() => setMobileNavOpen((open) => !open)}
+              onClick={() => {
+                setOpenMenu(null);
+                setMobileNavOpen((open) => !open);
+              }}
               aria-label={mobileNavOpen ? "Close workspace navigation" : "Open workspace navigation"}
               aria-expanded={mobileNavOpen}
               aria-controls="workspace-mobile-navigation"
@@ -352,17 +380,28 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 <WorkspaceLink key={link.href} link={link} active={isActive(link)} onNavigate={closeNavigation} />
               ))}
               {!isAdmin && (
-                <WorkspaceResourcesDropdown pathname={pathname} onNavigate={closeNavigation} mobile />
-              )}
-              {groups.map((group) => (
-                <WorkspaceDropdown
-                  key={group.label}
-                  group={group}
-                  isActive={isActive}
+                <WorkspaceResourcesDropdown
+                  pathname={pathname}
+                  open={openMenu === "resources"}
+                  onToggle={() => toggleMenu("resources")}
                   onNavigate={closeNavigation}
                   mobile
                 />
-              ))}
+              )}
+              {groups.map((group) => {
+                const key = `group:${group.label}`;
+                return (
+                  <WorkspaceDropdown
+                    key={group.label}
+                    group={group}
+                    open={openMenu === key}
+                    onToggle={() => toggleMenu(key)}
+                    isActive={isActive}
+                    onNavigate={closeNavigation}
+                    mobile
+                  />
+                );
+              })}
             </div>
           </nav>
         )}
