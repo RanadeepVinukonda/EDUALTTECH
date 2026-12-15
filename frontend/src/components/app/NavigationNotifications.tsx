@@ -27,15 +27,17 @@ export default function NavigationNotifications({
   const [internalOpen, setInternalOpen] = useState(false);
   const isControlled = openProp !== undefined;
   const open = isControlled ? openProp : internalOpen;
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
   const setOpen = useCallback(
     (next: boolean) => {
       if (isControlled) {
-        onOpenChange?.(next);
+        onOpenChangeRef.current?.(next);
       } else {
         setInternalOpen(next);
       }
     },
-    [isControlled, onOpenChange],
+    [isControlled],
   );
   const [selected, setSelected] = useState<NotificationFilter>("all");
   const [items, setItems] = useState<NotificationItem[] | null>(null);
@@ -65,8 +67,8 @@ export default function NavigationNotifications({
   }, [load]);
 
   useEffect(() => {
-    setOpen(false);
-  }, [pathname, setOpen]);
+    if (!isControlled) setInternalOpen(false);
+  }, [pathname, isControlled]);
 
   useEffect(() => {
     if (!open || isControlled) return;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import ExpandMore from "@mui/icons-material/ExpandMore";
@@ -215,6 +215,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     setMobileNavOpen(false);
   }, [pathname]);
 
+  const handleNotificationsOpenChange = useCallback((next: boolean) => {
+    setOpenMenu(next ? "notifications" : null);
+  }, []);
+
   if (loading || !user) {
     return (
       <div className="grid min-h-dvh place-items-center bg-white">
@@ -277,7 +281,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             <NavigationNotifications
               open={openMenu === "notifications"}
-              onOpenChange={(next) => setOpenMenu(next ? "notifications" : null)}
+              onOpenChange={handleNotificationsOpenChange}
             />
 
             <div data-dropdown-root className="relative">
