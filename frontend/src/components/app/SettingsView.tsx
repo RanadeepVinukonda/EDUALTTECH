@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiPost } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
-import MobileVerification from "./MobileVerification";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { formatDate } from "@/lib/format";
 import Button, { buttonClass } from "@/components/ui/Button";
@@ -79,14 +78,6 @@ export default function SettingsView() {
           </Link>
           .
         </p>
-      </section>
-
-      <section className="border-y border-rule bg-paper px-5 py-6 sm:px-7">
-        <h2 className="font-display text-lg font-semibold text-ink">Mobile number</h2>
-        <p className="mb-4 mt-1 text-sm text-muted">
-          Required to purchase paid courses or apply as a mentor. We only ask when you need it.
-        </p>
-        <MobileVerification />
       </section>
 
       <section className="border-y border-rule bg-paper px-5 py-6 sm:px-7">

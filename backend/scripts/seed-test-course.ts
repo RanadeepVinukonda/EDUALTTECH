@@ -639,7 +639,7 @@ async function main(): Promise<void> {
   console.log(`  admin:         ${admin.email}`);
   console.log("");
   console.log("[test-course] apply at /dashboard/admin/courses, then review at /dashboard/admin/applications");
-  console.log("[test-course] mentor applications need a verified mobile and a resume on your profile.");
+  console.log("[test-course] mentor applications need a resume on your profile.");
 }
 
 main()

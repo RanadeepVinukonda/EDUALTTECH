@@ -11,7 +11,6 @@ export interface Me {
   role: Role;
   avatarUrl: string | null;
   mobile: string | null;
-  mobileVerifiedAt: boolean;
   emailVerifiedAt: boolean;
   dateOfBirth: string | null;
   bio: string | null;
@@ -416,7 +415,6 @@ export interface AdminUserRow {
   isActive: boolean;
   avatarUrl: string | null;
   mobile: string | null;
-  mobileVerifiedAt: string | null;
   emailVerifiedAt: string | null;
   createdAt: string;
   _count: { participations: number };

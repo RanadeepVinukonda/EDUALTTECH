@@ -6,7 +6,7 @@ import { prisma } from "../../lib/prisma.js";
 import { config } from "../../config/env.js";
 import { razorpay, razorpayConfigured, verifyCheckoutSignature, verifyHmac } from "../../lib/razorpay.js";
 import { fulfillPaidOrder } from "../../lib/enrollment.js";
-import { requireAuth, requireRole, requireVerifiedMobile } from "../../middlewares/auth.js";
+import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { audit } from "../../lib/audit.js";
@@ -22,12 +22,11 @@ const orderInclude = {
   payments: { orderBy: { createdAt: "desc" as const }, take: 1 },
 } as const;
 
-// ── Create checkout order (mobile-verified) ────────────────────────
+// ── Create checkout order ──────────────────────────────────────────
 
 router.post(
   "/orders",
   requireAuth,
-  requireVerifiedMobile,
   validate({
     body: z.object({
       courseId: z.string().min(1),

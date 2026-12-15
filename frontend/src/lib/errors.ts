@@ -18,7 +18,6 @@ const CODE_MESSAGES: Record<string, string> = {
   APPLICATION_EXISTS: "You’ve already applied for this course.",
   INVALID_TRANSITION: "That action isn’t allowed from the current state.",
   SIGNATURE_MISMATCH: "Payment verification failed. No charge was confirmed.",
-  MOBILE_VERIFICATION_REQUIRED: "Verify your mobile number to continue.",
   LAST_ADMIN: "You can’t remove the last remaining admin.",
   NETWORK: "We couldn’t reach the server. Check your connection and try again.",
   DATABASE_UNAVAILABLE: "Database is connecting. Please wait a moment and try again.",

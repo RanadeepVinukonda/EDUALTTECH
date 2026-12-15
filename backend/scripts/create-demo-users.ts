@@ -64,7 +64,6 @@ async function ensureDbUser(p: Person, id: string): Promise<string> {
       role: "USER",
       emailVerifiedAt: new Date(),
       mobile: "+910000000000",
-      mobileVerifiedAt: new Date(),
       onboardingDone: true,
     },
   });

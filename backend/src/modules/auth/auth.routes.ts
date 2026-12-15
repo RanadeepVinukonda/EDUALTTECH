@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { createHash, randomInt } from "node:crypto";
 import { z } from "zod";
 import { config, isProd } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
@@ -12,7 +11,7 @@ import { authLimiter, codeLimiter, passwordResetLimiter } from "../../middleware
 import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { logger } from "../../utils/logger.js";
-import { DEV_CODE, sendEmailCode, verifyEmailCode, hasVerifiedCode, consumeCodes, hashEquals } from "./auth.service.js";
+import { sendEmailCode, verifyEmailCode, hasVerifiedCode, consumeCodes } from "./auth.service.js";
 
 const router = Router();
 
@@ -32,7 +31,6 @@ function shape(user: NonNullable<Profile>) {
     avatarUrl: user.avatarUrl,
     username: user.username,
     mobile: user.mobile,
-    mobileVerifiedAt: Boolean(user.mobileVerifiedAt),
     emailVerifiedAt: Boolean(user.emailVerifiedAt),
     dateOfBirth: user.dateOfBirth,
     bio: user.bio,
@@ -491,106 +489,6 @@ router.delete("/resume", requireAuth, async (req, res) => {
   audit(req.user!.id, "user.resume_removed", "user", req.user!.id);
   res.json({ success: true, data: { ok: true } });
 });
-
-// ── Mobile verification (lazy - purchase / application trigger) ────
-
-const PHONE_TTL_MIN = 10;
-const PHONE_MAX_ATTEMPTS = 5;
-const phoneHash = (mobile: string, code: string) =>
-  createHash("sha256").update(`${mobile}:${code}`).digest("hex");
-
-router.post(
-  "/phone/send-otp",
-  authLimiter,
-  requireAuth,
-  validate({ body: z.object({ mobile: z.string().trim().min(8).max(15).regex(/^\+?\d+$/, "Enter a valid mobile number") }) }),
-  async (req, res) => {
-    const { mobile } = body<{ mobile: string }>(req);
-    const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
-    if (!user) throw ApiError.notFound("Account not found");
-
-    if (config.auth.skipOtp) {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { mobile, mobileOtpHash: phoneHash(mobile, DEV_CODE), mobileOtpExpiresAt: new Date(Date.now() + PHONE_TTL_MIN * 60_000), mobileOtpAttempts: 0 },
-      });
-      return res.json({ success: true, data: { devCode: DEV_CODE } });
-    }
-
-    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        mobile,
-        mobileOtpHash: phoneHash(mobile, code),
-        mobileOtpExpiresAt: new Date(Date.now() + PHONE_TTL_MIN * 60_000),
-        mobileOtpAttempts: 0,
-      },
-    });
-
-    // Twilio when configured; otherwise email fallback so the flow still works.
-    const sent = await sendViaTwilio(mobile, code);
-    if (!sent) {
-      await sendEmail({
-        to: user.email,
-        subject: `${code} is your EduAltTech mobile verification code`,
-        html: layout("Verify your mobile", `Your code is <strong style="font-size:24px;letter-spacing:6px">${code}</strong>. It expires in ${PHONE_TTL_MIN} minutes.`),
-      });
-    }
-    res.json({ success: true, data: { ok: true } });
-  },
-);
-
-router.post(
-  "/phone/verify-otp",
-  authLimiter,
-  requireAuth,
-  validate({ body: z.object({ code: z.string().trim().length(6) }) }),
-  async (req, res) => {
-    const { code } = body<{ code: string }>(req);
-    const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
-    if (!user?.mobile || !user.mobileOtpHash || !user.mobileOtpExpiresAt) {
-      throw ApiError.badRequest("Request a code first");
-    }
-    if (user.mobileOtpExpiresAt < new Date()) throw ApiError.badRequest("That code has expired. Request a new one.");
-    if (user.mobileOtpAttempts >= PHONE_MAX_ATTEMPTS) throw ApiError.tooMany("Too many attempts. Request a new code.");
-
-    const match = hashEquals(user.mobileOtpHash, phoneHash(user.mobile, code)) || (config.auth.skipOtp && code === DEV_CODE);
-    if (!match) {
-      await prisma.user.update({ where: { id: user.id }, data: { mobileOtpAttempts: { increment: 1 } } });
-      throw ApiError.badRequest("Incorrect code.");
-    }
-
-    const updated = await prisma.user.update({
-      where: { id: user.id },
-      data: { mobileVerifiedAt: new Date(), mobileOtpHash: null, mobileOtpExpiresAt: null, mobileOtpAttempts: 0 },
-    });
-    audit(updated.id, "user.mobile_verified", "user", updated.id);
-    res.json({ success: true, data: { mobileVerifiedAt: updated.mobileVerifiedAt } });
-  },
-);
-
-async function sendViaTwilio(mobile: string, code: string): Promise<boolean> {
-  if (!config.sms.accountSid || !config.sms.authToken) return false;
-  try {
-    const url = `https://api.twilio.com/2010-04-01/Accounts/${config.sms.accountSid}/Messages.json`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${config.sms.accountSid}:${config.sms.authToken}`).toString("base64")}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: mobile,
-        From: process.env.TWILIO_FROM ?? "",
-        Body: `Your EduAltTech verification code is ${code}`,
-      }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
 
 // ── OAuth (Google / Microsoft) ─────────────────────────────────────
 

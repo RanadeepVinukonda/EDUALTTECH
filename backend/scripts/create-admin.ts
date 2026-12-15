@@ -47,7 +47,6 @@ async function main(): Promise<void> {
       role: "ADMIN",
       emailVerifiedAt: new Date(),
       mobile: "+919999999999",
-      mobileVerifiedAt: new Date(),
       onboardingDone: true,
     },
   });

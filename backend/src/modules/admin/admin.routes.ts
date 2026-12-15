@@ -130,7 +130,7 @@ router.get("/users", validate({ query: z.object({
       where, orderBy: { createdAt: "desc" }, skip: (page - 1) * limit, take: limit,
       select: {
         id: true, email: true, firstName: true, lastName: true, role: true, isActive: true,
-        avatarUrl: true, mobile: true, mobileVerifiedAt: true, emailVerifiedAt: true, createdAt: true,
+        avatarUrl: true, mobile: true, emailVerifiedAt: true, createdAt: true,
         _count: { select: { participations: { where: { role: "LEARNER" } } } },
       },
     }),

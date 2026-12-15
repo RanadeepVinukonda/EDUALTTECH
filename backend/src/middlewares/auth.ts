@@ -50,16 +50,3 @@ export async function optionalAuth(req: Request<any>, _res: Response, next: Next
     next(err);
   }
 }
-
-/** Mobile verification gate - spec §7: prompted at purchase/application time only. */
-export async function requireVerifiedMobile(req: Request<any>, _res: Response, next: NextFunction): Promise<void> {
-  if (!req.user) return next(ApiError.unauthorized());
-  const user = await prisma.user.findUnique({
-    where: { id: req.user.id },
-    select: { mobileVerifiedAt: true },
-  });
-  if (!user?.mobileVerifiedAt) {
-    return next(ApiError.forbidden("Mobile verification is required to continue", "MOBILE_VERIFICATION_REQUIRED"));
-  }
-  next();
-}

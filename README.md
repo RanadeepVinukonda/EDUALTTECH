@@ -22,8 +22,7 @@ edu-alt-tech/
 
 Two account roles only: `USER` and `ADMIN`. Learners and mentors are both
 `USER`s - being a mentor simply means owning a course or holding a
-`CourseMentor` row. New signups verify email, add a phone number, then
-complete onboarding before reaching the dashboard.
+`CourseMentor` row. New signups verify email, then complete onboarding before reaching the dashboard.
 
 ## Setup
 
@@ -48,9 +47,9 @@ npm run dev
 - Backend: http://localhost:5000 (health at `/health`)
 - Frontend: http://localhost:3000
 
-Email (verification links, phone OTP fallback, application updates) goes out
+Email (verification links, application updates) goes out
 through Resend - set `RESEND_API_KEY` and `EMAIL_FROM`. With no key set, dev
-returns the verification URL and OTP inline in the API response so the whole
+returns the verification URL inline in the API response so the whole
 signup flow is still testable.
 
 File uploads (resource library, per-user quota) go to Supabase Storage - set

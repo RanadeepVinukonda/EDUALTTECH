@@ -56,12 +56,6 @@ export const config = {
     quotaPerUserBytes: Number(process.env.QUOTA_PER_USER_BYTES ?? 50 * 1024 * 1024),
   },
 
-  sms: {
-    accountSid: optional("TWILIO_ACCOUNT_SID"),
-    authToken: optional("TWILIO_AUTH_TOKEN"),
-    verifyServiceSid: optional("TWILIO_VERIFY_SERVICE_SID"),
-  },
-
   // OTP/verification bypass - testing switch until Supabase OTP is wired in.
   // Secure by default: OFF unless AUTH_SKIP_OTP is explicitly "true"/"1".
   // Local dev sets AUTH_SKIP_OTP=true to accept the dev code 000000.

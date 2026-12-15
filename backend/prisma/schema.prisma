@@ -86,14 +86,9 @@ model User {
   username       String?  @unique
   isActive       Boolean  @default(true)
 
-  // Verification - email is the account identity; mobile is verified lazily
-  // (purchase / mentor application), never during signup.
+  // Verification - email is the single source of truth for account identity.
   emailVerifiedAt DateTime?
   mobile          String?
-  mobileVerifiedAt DateTime?
-  mobileOtpHash   String?
-  mobileOtpExpiresAt DateTime?
-  mobileOtpAttempts  Int    @default(0)
 
   // Profile - structured education, no arbitrary blobs
   dateOfBirth     DateTime?

@@ -31,7 +31,6 @@ export default function CheckoutView({ slug }: { slug: string }) {
   const [detail, setDetail] = useState<CourseDetailResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [needsMobile, setNeedsMobile] = useState(false);
   const [enrolled, setEnrolled] = useState(false);
   const [deepError, setDeepError] = useState<string | null>(null);
   const [mentorUserId, setMentorUserId] = useState<string | null>(null);
@@ -57,10 +56,6 @@ export default function CheckoutView({ slug }: { slug: string }) {
 
   function handleApiError(err: unknown) {
     if (err instanceof ApiError) {
-      if (err.code === "MOBILE_VERIFICATION_REQUIRED") {
-        setNeedsMobile(true);
-        return;
-      }
       if (err.code === "ALREADY_ENROLLED" || err.code === "ALREADY_PARTICIPANT") {
         setEnrolled(true);
         return;
@@ -249,16 +244,6 @@ export default function CheckoutView({ slug }: { slug: string }) {
             )}
           </section>
 
-          {needsMobile && (
-            <section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-900">
-              <p className="font-semibold">Verify your mobile number to continue.</p>
-              <p className="mt-1">Paid courses require a verified mobile number.</p>
-              <Link href="/dashboard/settings" className={buttonClass("primary", "sm", "mt-3")}>
-                Verify mobile number
-              </Link>
-            </section>
-          )}
-
           {deepError && (
             <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
               {deepError}
@@ -267,7 +252,7 @@ export default function CheckoutView({ slug }: { slug: string }) {
 
           <div className="flex flex-col gap-3">
             {isPaid ? (
-              <EnrollButton onClick={() => void pay(course.id, course.title)} loading={busy} disabled={needsMobile || needsMentor}>
+              <EnrollButton onClick={() => void pay(course.id, course.title)} loading={busy} disabled={needsMentor}>
                 Pay {formatPrice(course.pricePaise, course.currency)}
               </EnrollButton>
             ) : (

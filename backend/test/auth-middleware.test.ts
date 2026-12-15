@@ -9,7 +9,7 @@ const { mockPrisma, mockGetUserByToken } = vi.hoisted(() => ({
 vi.mock("../src/lib/prisma.js", () => ({ prisma: mockPrisma }));
 vi.mock("../src/lib/supabase.js", () => ({ getUserByToken: mockGetUserByToken }));
 
-import { requireAuth, requireRole, requireVerifiedMobile, optionalAuth } from "../src/middlewares/auth.js";
+import { requireAuth, requireRole, optionalAuth } from "../src/middlewares/auth.js";
 
 const res = {} as Response;
 const next = () => vi.fn() as unknown as NextFunction & ReturnType<typeof vi.fn>;
@@ -91,22 +91,6 @@ describe("optionalAuth", () => {
     mockGetUserByToken.mockRejectedValue(new Error("provider down"));
     const n = next();
     await optionalAuth(reqWith("Bearer x"), res, n);
-    expect(n).toHaveBeenCalledWith();
-  });
-});
-
-describe("requireVerifiedMobile", () => {
-  it("403s with MOBILE_VERIFICATION_REQUIRED when unverified", async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({ mobileVerifiedAt: null });
-    const n = next();
-    await requireVerifiedMobile({ user: { id: "u1" } } as unknown as Request, res, n);
-    expect(n).toHaveBeenCalledWith(expect.objectContaining({ status: 403, code: "MOBILE_VERIFICATION_REQUIRED" }));
-  });
-
-  it("continues when verified", async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({ mobileVerifiedAt: new Date() });
-    const n = next();
-    await requireVerifiedMobile({ user: { id: "u1" } } as unknown as Request, res, n);
     expect(n).toHaveBeenCalledWith();
   });
 });

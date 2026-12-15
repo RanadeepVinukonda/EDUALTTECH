@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import PersonOutlined from "@mui/icons-material/PersonOutlined";
 import CalendarMonth from "@mui/icons-material/CalendarMonth";
 import MailOutlined from "@mui/icons-material/MailOutlined";
@@ -246,16 +245,6 @@ export default function ProfileView() {
               <p className="text-xs font-medium text-muted">Experience and background</p>
               <p className="mt-1.5 whitespace-pre-wrap text-[15px] leading-relaxed text-ink-700">{user.experience}</p>
             </div>
-          )}
-
-          {user.mobileVerifiedAt === false && (
-            <p className="mt-5 border-y border-rule bg-paper-2 px-4 py-3 text-sm text-ink-2">
-              Want to buy courses or apply as a mentor?{" "}
-              <Link href="/dashboard/settings" className="font-semibold text-brand-700 hover:underline">
-                Add your mobile number
-              </Link>
-              .
-            </p>
           )}
 
           {/* Profile Resume */}
