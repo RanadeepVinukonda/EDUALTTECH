@@ -24,13 +24,16 @@ const QUICK_IDEAS = [
   "UI/UX Systems",
 ];
 
-export default function CommunityCoursePoll() {
+export default function CommunityCoursePoll({ embedded = false }: { embedded?: boolean } = {}) {
   const { user } = useAuth();
   const router = useRouter();
 
   const [loading, setLoading] = useState(true);
   const [pollTitle, setPollTitle] = useState("");
   const [pollDescription, setPollDescription] = useState("");
+  const [allowVoteChange, setAllowVoteChange] = useState(true);
+  const [hideResults, setHideResults] = useState(false);
+  const [endDate, setEndDate] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [pollId, setPollId] = useState<string | null>(null);
@@ -38,7 +41,7 @@ export default function CommunityCoursePoll() {
   const [userVotedOptionId, setUserVotedOptionId] = useState<string | null>(null);
   const [voting, setVoting] = useState<string | null>(null);
   const [customSkill, setCustomSkill] = useState("");
-  const [suggestSuccess, setSuggestSuccess] = useState(false);
+  const [suggestMessage, setSuggestMessage] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
 
   useEffect(() => {
@@ -52,11 +55,17 @@ export default function CommunityCoursePoll() {
           setPollId(res.poll.id);
           setPollTitle(res.poll.title);
           setPollDescription(res.poll.description ?? "");
+          setAllowVoteChange(res.poll.allowVoteChange ?? true);
+          setHideResults(Boolean(res.poll.hideResultsUntilClosed));
+          setEndDate(res.poll.endDate ?? null);
           setOptions(res.poll.options && res.poll.options.length > 0 ? res.poll.options : []);
         } else {
           setPollId(null);
           setPollTitle("");
           setPollDescription("");
+          setAllowVoteChange(true);
+          setHideResults(false);
+          setEndDate(null);
           setOptions([]);
         }
         setUserVotedOptionId(res.userVoteOptionId ?? null);
@@ -66,6 +75,9 @@ export default function CommunityCoursePoll() {
           setPollId(null);
           setPollTitle("");
           setPollDescription("");
+          setAllowVoteChange(true);
+          setHideResults(false);
+          setEndDate(null);
           setOptions([]);
           setUserVotedOptionId(null);
           setLoadError(err instanceof ApiError ? err.message : "Could not load course proposals.");
@@ -80,6 +92,8 @@ export default function CommunityCoursePoll() {
     };
   }, [reloadKey]);
 
+  const resultsHidden = hideResults && user?.role !== "ADMIN";
+  const voteLocked = Boolean(userVotedOptionId) && !allowVoteChange;
   const totalVotes = options.reduce((acc, p) => acc + (p.votes || 0), 0);
   const isHeadToHead = options.length === 2;
   const firstPct =
@@ -88,11 +102,11 @@ export default function CommunityCoursePoll() {
 
   async function handleVote(optionId: string) {
     if (!user) {
-      router.push(`/login?next=${encodeURIComponent("/polls")}`);
+      router.push(`/login?next=${encodeURIComponent("/dashboard/community")}`);
       return;
     }
 
-    if (userVotedOptionId === optionId || voting) return;
+    if (userVotedOptionId === optionId || voteLocked || voting) return;
     setVoting(optionId);
 
     const prevOptionId = userVotedOptionId;
@@ -132,13 +146,21 @@ export default function CommunityCoursePoll() {
     setSuggesting(true);
 
     try {
-      await apiPost("/polls/suggest", {
+      const res = await apiPost<{ option?: { id: string }; duplicate?: boolean; message?: string }>("/polls/suggest", {
         title: customSkill.trim(),
       });
       setCustomSkill("");
-      setSuggestSuccess(true);
-      notifySuccess("Suggestion submitted for curriculum review.");
-      setTimeout(() => setSuggestSuccess(false), 5000);
+      const feedback = res.duplicate
+        ? "That topic is already on the current ballot—vote for it above!"
+        : res.option
+          ? "Added to the active ballot! You can vote for it above."
+          : (res.message ?? "Skill submitted to curriculum wishlist for review!");
+      setSuggestMessage(feedback);
+      notifySuccess(feedback);
+      if (res.option && !res.duplicate) {
+        setReloadKey((k) => k + 1);
+      }
+      setTimeout(() => setSuggestMessage(null), 5000);
     } catch (err) {
       notifyError(err instanceof ApiError ? err.message : "Could not submit your suggestion. Please try again.");
     } finally {
@@ -147,8 +169,8 @@ export default function CommunityCoursePoll() {
   }
 
   return (
-    <section id="community-poll" className="scroll-mt-12 bg-paper py-10 sm:py-14">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section id="community-poll" className={cn("scroll-mt-12", !embedded && "bg-paper py-10 sm:py-14")}>
+      <div className={cn(!embedded && "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8")}>
         {/* Logged-out Account Notice */}
         {!user && (
           <div className="mb-8 flex flex-col justify-between gap-4 rounded-2xl border border-ink-200/80 bg-[#024059] p-5 text-white shadow-elev2 sm:flex-row sm:items-center sm:px-6">
@@ -167,7 +189,7 @@ export default function CommunityCoursePoll() {
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2.5">
               <Link
-                href="/login?next=/polls"
+                href="/login?next=/dashboard/community"
                 className="inline-flex h-10 items-center justify-center rounded-xl border border-white/30 bg-white/10 px-4 text-xs font-semibold text-white transition hover:bg-white/20"
               >
                 Log in
@@ -205,16 +227,21 @@ export default function CommunityCoursePoll() {
 
               <div className="shrink-0 rounded-2xl border border-rule bg-paper px-5 py-3 text-left lg:text-right">
                 <span className="block font-mono text-[10.5px] font-semibold uppercase tracking-wider text-muted">
-                  Total Votes Cast
+                  {resultsHidden ? "Ballot Status" : "Total Votes Cast"}
                 </span>
                 <span className="mt-0.5 block font-mono text-2xl font-bold text-ink">
-                  {totalVotes.toLocaleString()}
+                  {resultsHidden ? "Results hidden" : totalVotes.toLocaleString()}
                 </span>
+                {endDate && (
+                  <span className="mt-1 block text-[11px] text-muted">
+                    Closes {new Date(endDate).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                  </span>
+                )}
               </div>
             </div>
 
             {/* Live Head-to-Head Tug-of-War Bar (for 2-option showdowns) */}
-            {isHeadToHead && (
+            {isHeadToHead && !resultsHidden && (
               <div className="mt-6 border-t border-rule pt-5">
                 <div className="mb-2 flex items-center justify-between gap-4 text-xs font-semibold">
                   <span className="truncate text-[#025926]">
@@ -323,10 +350,16 @@ export default function CommunityCoursePoll() {
                         </div>
 
                         <div className="text-right font-mono">
-                          <span className="text-xl font-bold text-ink">{percentage}%</span>
-                          <span className="ml-1.5 text-xs text-muted">
-                            ({(option.votes || 0).toLocaleString()} votes)
-                          </span>
+                          {resultsHidden ? (
+                            <span className="text-xs font-semibold text-muted">Hidden until closed</span>
+                          ) : (
+                            <>
+                              <span className="text-xl font-bold text-ink">{percentage}%</span>
+                              <span className="ml-1.5 text-xs text-muted">
+                                ({(option.votes || 0).toLocaleString()} votes)
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
 
@@ -362,23 +395,25 @@ export default function CommunityCoursePoll() {
 
                       {/* Progress Bar + Full-Width Vote Button */}
                       <div className="mt-6 pt-2">
-                        <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-paper-2">
-                          <div
-                            className={cn(
-                              "h-full rounded-full transition-all duration-500 ease-out",
-                              isAltBrand ? "bg-[#024059]" : "bg-[#038c3e]",
-                            )}
-                            style={{ width: `${Math.max(percentage, totalVotes > 0 ? 3 : 0)}%` }}
-                          />
-                        </div>
+                        {!resultsHidden && (
+                          <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-paper-2">
+                            <div
+                              className={cn(
+                                "h-full rounded-full transition-all duration-500 ease-out",
+                                isAltBrand ? "bg-[#024059]" : "bg-[#038c3e]",
+                              )}
+                              style={{ width: `${Math.max(percentage, totalVotes > 0 ? 3 : 0)}%` }}
+                            />
+                          </div>
+                        )}
 
                         <button
                           type="button"
                           onClick={() => handleVote(option.id)}
-                          disabled={voting === option.id}
+                          disabled={voting === option.id || (!hasVoted && voteLocked)}
                           aria-label={`Vote for ${option.title}`}
                           className={cn(
-                            "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60",
+                            "inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white shadow-sm transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60",
                             hasVoted
                               ? "bg-ink text-white"
                               : isAltBrand
@@ -391,10 +426,15 @@ export default function CommunityCoursePoll() {
                               <CheckCircle sx={{ fontSize: 18 }} aria-hidden />
                               <span>Voted for Candidate {String(index + 1).padStart(2, "0")}</span>
                             </>
+                          ) : voteLocked ? (
+                            <>
+                              <Lock sx={{ fontSize: 16 }} aria-hidden />
+                              <span>Vote locked</span>
+                            </>
                           ) : (
                             <>
                               <ThumbUp sx={{ fontSize: 17 }} aria-hidden />
-                              <span>Vote for this course</span>
+                              <span>{userVotedOptionId ? "Switch vote to this course" : "Vote for this course"}</span>
                             </>
                           )}
                         </button>
@@ -454,10 +494,10 @@ export default function CommunityCoursePoll() {
                 </button>
               </form>
 
-              {suggestSuccess && (
+              {suggestMessage && (
                 <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#025926]">
                   <CheckCircle fontSize="inherit" />
-                  Skill submitted to curriculum wishlist for review!
+                  {suggestMessage}
                 </p>
               )}
             </div>

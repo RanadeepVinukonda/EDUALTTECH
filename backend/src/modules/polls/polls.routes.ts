@@ -206,6 +206,7 @@ router.post(
       },
     });
 
+    fastCache.deletePattern("polls:");
     res.status(201).json({ success: true, data: { option: newOption } });
   },
 );

@@ -12,19 +12,19 @@ import EmojiEvents from "@mui/icons-material/EmojiEvents";
 import PlayArrow from "@mui/icons-material/PlayArrow";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import NotificationsNone from "@mui/icons-material/NotificationsNone";
-import ReceiptLong from "@mui/icons-material/ReceiptLong";
+import HowToVote from "@mui/icons-material/HowToVote";
+import ChatBubbleOutlineOutlined from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import { apiGet } from "@/lib/api";
 import { describeError } from "@/lib/errors";
 import { useAuth } from "./AuthProvider";
 import type { DashboardData } from "@/lib/app-types";
-import { formatDate, formatCountdown } from "@/lib/format";
+import { formatDate, formatCountdown, formatPrice } from "@/lib/format";
 import Skeleton from "@/components/ui/Skeleton";
 import ErrorState from "@/components/ui/ErrorState";
 import type { CourseListItem } from "@/lib/types";
 import ProgressView from "./ProgressView";
 import Spinner from "@/components/ui/Spinner";
 import CourseCardLive from "@/components/landing/CourseCardLive";
-import CommunityCoursePoll from "@/components/landing/CommunityCoursePoll";
 import { cn } from "@/lib/cn";
 
 function getGreeting(firstName?: string | null): string {
@@ -161,7 +161,8 @@ export default function DashboardView() {
   if (!data) return <DashboardSkeleton />;
 
   const upcoming = data.upcomingMeetings[0];
-  const unread = data.unreadNotifications + data.unreadMessages;
+  const unread = data.unreadNotifications;
+  const unreadMessages = data.unreadMessages;
   const enrolledCount = data.learning.length;
   const explore = (discover ?? []).slice(0, 3);
 
@@ -411,25 +412,24 @@ export default function DashboardView() {
             <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-8">
                 <h3 className="font-display text-xl sm:text-2xl font-bold text-ink">
-                  Ready to master in-demand skills with 1-on-1 mentors?
+                  Ready to build practical skills with 1-on-1 mentors?
                 </h3>
                 <p className="mt-2 text-sm sm:text-base leading-relaxed text-ink-2 max-w-2xl">
-                  You are not enrolled in any courses yet. Every EduAltTech track is mentor-led, practical,
-                  and focused on building real portfolio capstones for a flat price of ₹699.
+                  You are not enrolled in any courses yet. Choose from Technology &amp; Professional tracks or Alternate Arts—every cohort includes a dedicated 1-on-1 mentor, live doubt sessions, and hands-on projects.
                 </p>
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-ink-2">
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle sx={{ fontSize: 16, color: "#025926" }} />
-                    Hands-on Capstones
+                    Dual-Track Catalog
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle sx={{ fontSize: 16, color: "#025926" }} />
-                    1-on-1 Mentorship
+                    1-on-1 Mentor Support
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle sx={{ fontSize: 16, color: "#025926" }} />
-                    Flat ₹699 Lifetime
+                    Free Open Notes
                   </span>
                 </div>
 
@@ -438,7 +438,7 @@ export default function DashboardView() {
                     href="/dashboard/courses"
                     className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#025926] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800"
                   >
-                    Browse 35+ Courses
+                    Browse Courses
                     <ArrowForward sx={{ fontSize: 15 }} />
                   </Link>
                   <Link
@@ -452,22 +452,29 @@ export default function DashboardView() {
 
               <div className="lg:col-span-4 rounded-xl border border-rule bg-white p-5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Popular Starter Tracks
+                  Featured Courses
                 </p>
-                <ul className="mt-3 divide-y divide-rule/70">
-                  <li className="py-2.5 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-ink">C Programming Fundamentals</span>
-                    <span className="font-semibold text-[#025926]">₹699</span>
-                  </li>
-                  <li className="py-2.5 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-ink">UI/UX Design in Figma</span>
-                    <span className="font-semibold text-[#025926]">₹699</span>
-                  </li>
-                  <li className="py-2.5 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-ink">Startup & Entrepreneurship</span>
-                    <span className="font-semibold text-[#025926]">₹699</span>
-                  </li>
-                </ul>
+                {explore.length > 0 ? (
+                  <ul className="mt-3 divide-y divide-rule/70">
+                    {explore.map((c) => (
+                      <li key={c.id} className="py-2.5">
+                        <Link
+                          href={`/courses/${c.slug}`}
+                          className="flex items-center justify-between gap-3 text-xs hover:text-[#025926]"
+                        >
+                          <span className="truncate font-semibold text-ink">{c.title}</span>
+                          <span className="shrink-0 font-semibold text-[#025926]">
+                            {formatPrice(c.pricePaise, c.currency)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-xs leading-relaxed text-muted">
+                    Explore open courses or vote on what we build next in Course Polls.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -481,6 +488,57 @@ export default function DashboardView() {
           </ul>
         )}
       </section>
+
+      {/* 4b. Teaching Workspaces (for dual-role Mentor + Learner users) */}
+      {data.mentoring.length > 0 && (
+        <section aria-labelledby="teaching-workspaces-heading">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="teaching-workspaces-heading" className="font-display text-2xl font-semibold text-ink">
+                Your teaching workspaces
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Courses where you mentor learners, publish lessons, and host live sessions.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/mentor"
+              className="text-sm font-semibold text-[#025926] underline-offset-4 hover:underline"
+            >
+              Mentor hub
+            </Link>
+          </div>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {data.mentoring.slice(0, 3).map((row) => {
+              const learnerCount = row.course._count?.participants ?? 0;
+              return (
+                <li key={row.id}>
+                  <Link
+                    href={`/dashboard/mentor/courses/${row.course.slug}`}
+                    className="group flex h-full flex-col justify-between rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
+                  >
+                    <div>
+                      <p className="text-xs font-medium text-[#025926]">Mentoring · {row.course.category}</p>
+                      <h3 className="mt-1.5 font-display text-base font-semibold text-ink group-hover:text-[#025926]">
+                        {row.course.title}
+                      </h3>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-rule/70 pt-3 text-xs">
+                      <span className="text-muted">
+                        {learnerCount} active learner{learnerCount === 1 ? "" : "s"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#025926]">
+                        Open workspace
+                        <ArrowForward sx={{ fontSize: 13 }} aria-hidden />
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* 5. Explore Courses */}
       {explore.length > 0 && (
@@ -556,13 +614,43 @@ export default function DashboardView() {
         )}
       </section>
 
-      {/* 7. Community Course Poll (Showdown) */}
-      <section>
-        <CommunityCoursePoll />
-      </section>
+      {/* 7. Quick Launchpad & Community Shortcuts */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link
+          href="/dashboard/messages"
+          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
+        >
+          <div className="flex items-center justify-between text-[#025926]">
+            <ChatBubbleOutlineOutlined fontSize="small" />
+            {unreadMessages > 0 && (
+              <span className="rounded-full bg-[#025926] px-2 py-0.5 text-[11px] font-semibold text-white">
+                {unreadMessages} unread
+              </span>
+            )}
+          </div>
+          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
+            1-on-1 Messages
+          </h3>
+          <p className="mt-1 text-xs text-muted leading-relaxed">
+            Chat directly with your course mentors or learners in private course threads.
+          </p>
+        </Link>
 
-      {/* 8. Quick Launchpad & Resource Shortcuts */}
-      <section className="grid gap-4 sm:grid-cols-3">
+        <Link
+          href="/dashboard/community"
+          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
+        >
+          <div className="text-[#025926]">
+            <HowToVote fontSize="small" />
+          </div>
+          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
+            Community &amp; Voting
+          </h3>
+          <p className="mt-1 text-xs text-muted leading-relaxed">
+            Vote on upcoming courses, pitch new topics, and explore personalized recommendations.
+          </p>
+        </Link>
+
         <Link
           href="/resources"
           className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
@@ -571,10 +659,10 @@ export default function DashboardView() {
             <MenuBook fontSize="small" />
           </div>
           <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
-            Free Resources & Tutorials
+            Free Resources &amp; Tutorials
           </h3>
           <p className="mt-1 text-xs text-muted leading-relaxed">
-            Curated reading guides, code templates, and cheat sheets for independent builders.
+            Curated reading guides, code templates, and cheat sheets open to everyone.
           </p>
         </Link>
 
@@ -586,25 +674,10 @@ export default function DashboardView() {
             <Handshake fontSize="small" />
           </div>
           <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
-            Mentor & Teaching Hub
+            Mentor &amp; Teaching Hub
           </h3>
           <p className="mt-1 text-xs text-muted leading-relaxed">
-            Have industry experience? Mentor students, host code reviews, and earn paid teaching income.
-          </p>
-        </Link>
-
-        <Link
-          href="/dashboard/orders"
-          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
-        >
-          <div className="text-[#025926]">
-            <ReceiptLong fontSize="small" />
-          </div>
-          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
-            Orders & Receipts
-          </h3>
-          <p className="mt-1 text-xs text-muted leading-relaxed">
-            Access purchase history, download GST invoices, and verify enrollment records.
+            Anyone with skill can apply to mentor learners, publish lessons, and earn teaching income.
           </p>
         </Link>
       </section>

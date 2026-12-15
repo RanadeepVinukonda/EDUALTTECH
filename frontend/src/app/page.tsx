@@ -37,10 +37,10 @@ export default function HomePage() {
               Mentored courses. Paid teaching.
             </h2>
             <p className="max-w-md text-sm leading-relaxed text-brand-100/85">
-              Start learning with working mentors, vote on upcoming cohorts, or teach a course you know well.
+              Start learning with working mentors, explore free open notes, or teach a course you know well.
             </p>
           </div>
-          <div className="mt-10 grid border-t border-white/20 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid border-t border-white/20 sm:grid-cols-2 lg:grid-cols-3">
             <Link
               href="/courses"
               className="group flex min-h-28 flex-col justify-between gap-5 border-b border-white/20 py-5 text-white transition-colors hover:text-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:border-r sm:pr-6 lg:border-b-0"
@@ -61,20 +61,11 @@ export default function HomePage() {
             </Link>
             <Link
               href="/resources"
-              className="group flex min-h-28 flex-col justify-between gap-5 border-b border-white/20 py-5 text-white transition-colors hover:text-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:border-b-0 sm:border-r sm:pr-6 lg:px-6"
+              className="group flex min-h-28 flex-col justify-between gap-5 py-5 text-white transition-colors hover:text-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:col-span-2 lg:col-span-1 lg:pl-6"
             >
               <span className="font-display text-lg font-semibold">Open resources</span>
               <span className="inline-flex items-center gap-2 text-sm text-brand-100 group-hover:text-white">
                 Browse free lessons <ArrowForward fontSize="small" aria-hidden className="transition-transform group-hover:translate-x-0.5" />
-              </span>
-            </Link>
-            <Link
-              href="/polls"
-              className="group flex min-h-28 flex-col justify-between gap-5 py-5 text-white transition-colors hover:text-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:pl-6"
-            >
-              <span className="font-display text-lg font-semibold">Course polls</span>
-              <span className="inline-flex items-center gap-2 text-sm text-brand-100 group-hover:text-white">
-                Vote on next topics <ArrowForward fontSize="small" aria-hidden className="transition-transform group-hover:translate-x-0.5" />
               </span>
             </Link>
           </div>

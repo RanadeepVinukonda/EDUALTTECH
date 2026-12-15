@@ -27,6 +27,8 @@ interface NavGroup {
 
 const LEARNER_LINKS: NavLink[] = [
   { href: "/dashboard", label: "Dashboard", exact: true },
+  { href: "/dashboard/messages", label: "Messages" },
+  { href: "/dashboard/community", label: "Community" },
   { href: "/dashboard/mentor", label: "Mentor hub" },
 ];
 

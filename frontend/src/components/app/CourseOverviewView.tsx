@@ -165,6 +165,9 @@ export default function CourseOverviewView({ slug }: { slug: string }) {
   const { course, access, myParticipation } = detail;
   const isLearner = myParticipation?.role === "LEARNER";
   const enrolled = access.canRead;
+  const assignedMentor = myParticipation?.mentorUserId
+    ? course.mentors.find((m) => m.user.id === myParticipation.mentorUserId)?.user ?? null
+    : null;
 
   if (!enrolled) {
     return (
@@ -209,13 +212,25 @@ export default function CourseOverviewView({ slug }: { slug: string }) {
           <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
             <span>{course.category}</span>
             <span>{course.enrolledCount} learners</span>
+            {isLearner && (
+              <span>
+                {assignedMentor
+                  ? `1:1 Mentor: ${assignedMentor.firstName} ${assignedMentor.lastName}`
+                  : "1:1 Mentor: assignment pending"}
+              </span>
+            )}
           </p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {isLearner && (
             <span className="text-sm font-semibold text-accent" aria-live="polite">
               {progress}% complete
             </span>
+          )}
+          {isLearner && assignedMentor && (
+            <a href="#course-messages" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
+              Message mentor
+            </a>
           )}
           {!isLearner && <span className="text-sm text-muted">Mentor and staff view, read only</span>}
           <Link href={`/dashboard/courses/${course.slug}/roadmap`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
@@ -336,8 +351,17 @@ export default function CourseOverviewView({ slug }: { slug: string }) {
           )}
 
           {isLearner && (
-            <div className="border-t border-rule px-4 py-5 sm:px-6">
-              <h2 className="mb-3 font-display font-semibold text-ink">Messages</h2>
+            <div id="course-messages" className="scroll-mt-24 border-t border-rule px-4 py-5 sm:px-6">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display font-semibold text-ink">
+                  {assignedMentor
+                    ? `1-on-1 Messages with ${assignedMentor.firstName} ${assignedMentor.lastName}`
+                    : "1-on-1 Mentor Messages"}
+                </h2>
+                <Link href="/dashboard/messages" className="text-xs font-semibold text-accent hover:underline">
+                  Open all messages
+                </Link>
+              </div>
               <ChatView courseId={course.id} compact />
             </div>
           )}

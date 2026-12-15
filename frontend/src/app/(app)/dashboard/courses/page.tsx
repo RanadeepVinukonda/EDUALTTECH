@@ -10,7 +10,9 @@ export default function LearnerCoursesPage() {
     <div className="mx-auto max-w-6xl space-y-8">
       <header className="border-b border-rule pb-5">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Courses</h1>
-        <p className="mt-2 text-sm text-muted">Browse the catalogue and enroll to start learning.</p>
+        <p className="mt-2 text-sm text-muted">
+          Explore mentor-led courses across Technology &amp; Professional tracks and Alternate Arts.
+        </p>
       </header>
       <Suspense
         fallback={

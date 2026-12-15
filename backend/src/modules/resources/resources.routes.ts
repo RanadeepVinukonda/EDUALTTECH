@@ -14,13 +14,6 @@ const router = Router();
 const slugify = (s: string) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
-const LEARNING_PATH_SLUGS = [
-  "ai-for-kids",
-  "ai-game-development",
-  "music",
-  "video-editing",
-] as const;
-
 // ────────────────────────────────────────────────────────────────────
 // Resource Library (Categories & Subcategories)
 // ────────────────────────────────────────────────────────────────────
@@ -62,7 +55,6 @@ router.get("/learning-path", async (_req, res) => {
 
   const categories = await prisma.resourceCategory.findMany({
     where: {
-      slug: { in: [...LEARNING_PATH_SLUGS] },
       articles: { some: { isPublished: true } },
     },
     orderBy: [{ order: "asc" }, { name: "asc" }],
@@ -122,7 +114,6 @@ router.get("/catalog", async (_req, res) => {
   const articles = await prisma.resourceArticle.findMany({
     where: {
       isPublished: true,
-      category: { slug: { in: [...LEARNING_PATH_SLUGS] } },
     },
     include: {
       category: { select: { id: true, name: true, slug: true } },
@@ -155,7 +146,6 @@ router.get("/featured", async (_req, res) => {
     where: {
       isPublished: true,
       isFeatured: true,
-      category: { slug: { in: [...LEARNING_PATH_SLUGS] } },
     },
     take: 6,
     orderBy: { createdAt: "desc" },
@@ -305,9 +295,6 @@ router.get("/library", optionalAuth, validate({
   const where = {
     isPublished: true,
     AND: [
-      ...(req.user?.role === "ADMIN"
-        ? []
-        : [{ category: { slug: { in: [...LEARNING_PATH_SLUGS] } } }]),
       ...(q
         ? [
             {

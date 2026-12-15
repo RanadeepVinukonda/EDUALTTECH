@@ -2,14 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import ChevronRight from "@mui/icons-material/ChevronRight";
 import ArrowForward from "@mui/icons-material/ArrowForward";
-import HowToVote from "@mui/icons-material/HowToVote";
 import Handshake from "@mui/icons-material/Handshake";
 import Psychology from "@mui/icons-material/Psychology";
 import WorkspacePremium from "@mui/icons-material/WorkspacePremium";
 import Explore from "@mui/icons-material/Explore";
 import LibraryBooks from "@mui/icons-material/LibraryBooks";
-import Lightbulb from "@mui/icons-material/Lightbulb";
-import CheckCircle from "@mui/icons-material/CheckCircle";
+import School from "@mui/icons-material/School";
 import ProgramReveal from "@/components/landing/ProgramReveal";
 import LinkButton from "@/components/ui/LinkButton";
 
@@ -18,7 +16,7 @@ const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 export const metadata: Metadata = {
   title: "Services & Programs",
   description:
-    "EduAltTech offers structured courses, alternate education, tuition, free open modules, course demand polling, and paid mentoring roles for skilled people.",
+    "EduAltTech offers structured dual-track courses, alternate education, tuition, free open modules, and paid mentoring roles for skilled people.",
   alternates: { canonical: "/services" },
 };
 
@@ -49,12 +47,12 @@ const AUDIENCES = [
 
 const SERVICES = [
   {
-    title: "Course demand & community polling",
-    body: "Learners actively vote on what courses, technologies, and roadmaps we build next. Top-voted proposals are incubated and converted directly into mentor-backed offerings.",
-    tag: "Learner-driven",
-    Icon: HowToVote,
-    href: "/polls",
-    cta: "Vote on courses",
+    title: "Dual-track courses",
+    body: "Structured courses across Technology & Professional tracks and Alternate Arts, each built around hands-on projects and clear roadmaps.",
+    tag: "Tech & Arts",
+    Icon: School,
+    href: "/courses",
+    cta: "Explore courses",
   },
   {
     title: "Partial employment",
@@ -95,24 +93,6 @@ const SERVICES = [
     Icon: LibraryBooks,
     href: "/resources",
     cta: "Browse free modules",
-  },
-];
-
-const DEMAND_PILLARS = [
-  {
-    title: "Demand discovery",
-    body: "Learners propose and evaluate new course concepts, from autonomous AI systems and electronic music production to embedded robotics and academic coaching.",
-    Icon: Lightbulb,
-  },
-  {
-    title: "One member, one vote",
-    body: "To guarantee authenticity and avoid duplicate votes, polling is exclusively available inside member accounts. Every vote transparently impacts real-time demand.",
-    Icon: CheckCircle,
-  },
-  {
-    title: "Direct course creation",
-    body: "Winning proposals move into development. Our team outlines practical roadmaps, structures chapters, and hires industry mentors with paid contracts.",
-    Icon: WorkspacePremium,
   },
 ];
 
@@ -323,69 +303,6 @@ export default function ServicesPage() {
               </li>
             ))}
           </ul>
-        </div>
-      </section>
-
-      {/* Course Demand & Community Polling Deep Dive */}
-      <section id="course-demand" className="scroll-mt-12 border-b border-rule bg-paper-2 py-14 sm:py-16">
-        <div className={wrap}>
-          <div className="max-w-3xl">
-            <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-brand-700">
-              Learner-led roadmap
-            </p>
-            <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-              Course Demand &amp; Community Prioritization
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-ink-2">
-              Instead of deciding what you should learn behind closed doors, EduAltTech puts the curriculum roadmap in the hands of learners. Through our community voting cycles, members vote on proposed subjects, new technologies, and multi-disciplinary arts before any course is built.
-            </p>
-          </div>
-
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {DEMAND_PILLARS.map(({ title, body, Icon }, i) => (
-              <div
-                key={title}
-                className="rounded-2xl border border-rule bg-[#ffffff] p-6 shadow-elev1 transition-all duration-200 hover:border-brand-300 hover:shadow-elev2 sm:p-7"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-brand-200/80 bg-brand-50 text-brand-700">
-                    <Icon fontSize="small" aria-hidden />
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-muted">
-                    Stage {String(i + 1).padStart(2, "0")}
-                  </span>
-                </div>
-                <h3 className="mt-4 font-display text-lg font-semibold text-ink">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-2">{body}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-8 flex flex-col gap-5 rounded-2xl bg-brand-900 p-6 text-white shadow-elev2 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-            <div>
-              <h3 className="font-display text-lg font-semibold text-white sm:text-xl">
-                Want to participate and vote on upcoming courses?
-              </h3>
-              <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-brand-100/85">
-                Course voting is live in the learner workspace. Sign in to your account or create one to cast your vote and shape the next syllabus.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-3">
-              <Link
-                href="/login?next=/polls"
-                className="inline-flex h-10 items-center justify-center rounded-lg border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                Sign in to vote
-              </Link>
-              <Link
-                href="/signup"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#ffffff] px-4 text-sm font-semibold text-brand-900 shadow-sm transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                Get Started
-                <ArrowForward sx={{ fontSize: 16 }} aria-hidden />
-              </Link>
-            </div>
-          </div>
         </div>
       </section>
 

@@ -4,7 +4,6 @@ import Link from "next/link";
 import ChevronRight from "@mui/icons-material/ChevronRight";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import CheckCircle from "@mui/icons-material/CheckCircle";
-import HowToVote from "@mui/icons-material/HowToVote";
 import WorkspacePremium from "@mui/icons-material/WorkspacePremium";
 import CourseBrowser from "@/components/courses/CourseBrowser";
 
@@ -122,34 +121,34 @@ export default function CoursesPage() {
           <CourseBrowser />
         </Suspense>
 
-        {/* Community Demand Footer Callout */}
+        {/* Community & Open Resources Callout */}
         <section className="mt-14 overflow-hidden rounded-3xl bg-brand-900 p-6 text-white shadow-elev2 sm:p-9">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-xl">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-brand-100">
-                <HowToVote sx={{ fontSize: 14 }} aria-hidden />
-                <span>Learner-Driven Roadmap</span>
+                <WorkspacePremium sx={{ fontSize: 14 }} aria-hidden />
+                <span>Open Learning &amp; Teaching</span>
               </div>
               <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                Don&apos;t see the topic you want to learn?
+                Start with free notes or teach a course.
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-brand-100/85 sm:text-base">
-                Vote on upcoming course proposals in our community polls — top-voted topics are built into full mentor-led courses.
+                Browse self-paced open guides at no cost, or apply to become a paid mentor for learners in your field.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
               <Link
-                href="/polls"
+                href="/resources"
                 className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#ffffff] px-5 text-sm font-semibold text-brand-900 shadow-sm transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                Vote on next courses
+                Browse free resources
                 <ArrowForward sx={{ fontSize: 16 }} aria-hidden />
               </Link>
               <Link
-                href="/resources"
+                href="/mentor"
                 className="inline-flex h-11 items-center justify-center rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                Browse free resources
+                Apply to mentor
               </Link>
             </div>
           </div>

@@ -9,6 +9,7 @@ export interface CourseCardCourse {
   title: string;
   description?: string | null;
   thumbnailUrl?: string | null;
+  type?: "EDUCATION" | "ALTERNATIVE_EDUCATION";
   category?: string | null;
   domain?: string | null;
   tags?: string[] | null;
@@ -46,10 +47,13 @@ export default function CourseCard({
   unavailable?: boolean;
   className?: string;
 }) {
-  const { slug, title, description, thumbnailUrl, category, domain, tags, pricePaise, currency = "INR" } = course;
+  const { slug, title, description, thumbnailUrl, type, category, domain, tags, pricePaise, currency = "INR" } = course;
   const link = href ?? `/courses/${slug}`;
   const price = priceLabel ?? (typeof pricePaise === "number" ? formatPrice(pricePaise, currency) : null);
-  const eyebrow = domain || category;
+  const trackLabel =
+    type === "ALTERNATIVE_EDUCATION" ? "Alternate arts" : type === "EDUCATION" ? "Tech & Pro" : null;
+  const topicLabel = domain || category;
+  const eyebrow = trackLabel && topicLabel ? `${trackLabel} · ${topicLabel}` : trackLabel ?? topicLabel;
   const visibleTags = (tags ?? []).filter(Boolean).slice(0, 3);
   const remainingTagCount = Math.max(0, (tags ?? []).filter(Boolean).length - visibleTags.length);
   const showProgress = typeof progressPct === "number";

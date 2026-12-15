@@ -18,7 +18,7 @@ const QUICK_LINKS = [
   { href: "/", label: "Home" },
   { href: "/courses", label: "Courses" },
   { href: "/resources", label: "Free Resources" },
-  { href: "/polls", label: "Vote on courses" },
+  { href: "/mentor", label: "Become a Mentor" },
   { href: "/services", label: "Services" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
