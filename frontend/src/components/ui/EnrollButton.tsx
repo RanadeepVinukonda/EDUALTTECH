@@ -1,11 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
-
-/** Duration (ms) of the tx-card animation before the click callback fires. */
-const ANIM_MS = 1300;
 
 export default function EnrollButton({
   children,
@@ -15,36 +11,17 @@ export default function EnrollButton({
   onClick,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }) {
-  const [paying, setPaying] = useState(false);
-  const timer = useRef<number | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
-
   function handleClick(e: React.MouseEvent<HTMLButtonElement>) {
-    if (paying || loading || disabled) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      onClick?.(e);
-      return;
-    }
-    setPaying(true);
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      setPaying(false);
-      onClick?.(e);
-    }, ANIM_MS);
+    if (loading || disabled) return;
+    onClick?.(e);
   }
 
   return (
     <button
-      className={cn("tx-card", paying && "is-paying", className)}
+      className={cn("tx-card", loading && "is-paying", className)}
       disabled={disabled || loading}
       onClick={handleClick}
-      aria-busy={paying}
+      aria-busy={loading || undefined}
       {...props}
     >
       <span className="tx-left" aria-hidden>

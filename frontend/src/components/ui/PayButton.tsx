@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
@@ -27,9 +26,6 @@ const ICONS = [
   },
 ] as const;
 
-/** Duration (ms) of the full click animation before the callback fires. */
-const ANIM_MS = 3000;
-
 export default function PayButton({
   children,
   loading,
@@ -38,36 +34,17 @@ export default function PayButton({
   onClick,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }) {
-  const [paying, setPaying] = useState(false);
-  const timer = useRef<number | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
-
   function handleClick(e: React.MouseEvent<HTMLButtonElement>) {
-    if (paying || loading || disabled) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-      onClick?.(e);
-      return;
-    }
-    setPaying(true);
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      setPaying(false);
-      onClick?.(e);
-    }, ANIM_MS);
+    if (loading || disabled) return;
+    onClick?.(e);
   }
 
   return (
     <button
-      className={cn("pay-btn", paying && "is-paying", className)}
+      className={cn("pay-btn", loading && "is-paying", className)}
       disabled={disabled || loading}
       onClick={handleClick}
-      aria-busy={paying}
+      aria-busy={loading || undefined}
       {...props}
     >
       <span className="btn-text">{children}</span>

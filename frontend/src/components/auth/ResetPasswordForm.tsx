@@ -28,24 +28,40 @@ export default function ResetPasswordForm() {
 
   useEffect(() => {
     const sb = getSupabase();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const settle = (next: "ready" | "invalid") => {
+      if (settled.current) return;
+      settled.current = true;
+      if (timer !== null) clearTimeout(timer);
+      setState(next);
+    };
+
     const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
-      if (session && !settled.current) {
-        settled.current = true;
-        setState("ready");
-      }
+      if (session) settle("ready");
     });
-    // detectSessionInUrl processes the recovery/magic-link hash on load.
-    const timer = setTimeout(async () => {
-      const {
-        data: { session },
-      } = await sb.auth.getSession();
-      if (!settled.current) {
-        settled.current = true;
-        setState(session ? "ready" : "invalid");
+
+    const hasAuthParams =
+      window.location.hash.includes("access_token") ||
+      window.location.search.includes("code=");
+
+    void sb.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        settle("ready");
+        return;
       }
-    }, 700);
+      if (!hasAuthParams) {
+        settle("invalid");
+        return;
+      }
+      // Only wait for Supabase detectSessionInUrl if the URL carries recovery tokens.
+      timer = setTimeout(async () => {
+        const { data } = await sb.auth.getSession();
+        settle(data.session ? "ready" : "invalid");
+      }, 1500);
+    });
+
     return () => {
-      clearTimeout(timer);
+      if (timer !== null) clearTimeout(timer);
       sub.subscription.unsubscribe();
     };
   }, []);
