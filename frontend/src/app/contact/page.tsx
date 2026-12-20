@@ -3,14 +3,23 @@ import Link from "next/link";
 import ChevronRight from "@mui/icons-material/ChevronRight";
 import SectionHeading from "@/components/landing/SectionHeading";
 import InquiryForm from "@/components/contact/InquiryForm";
+import { siteUrl } from "@/lib/site";
+import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safeJsonLd } from "@/lib/seo";
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contact",
-  description: "Get in touch with EduAltTech about courses, mentoring, or partnerships.",
-  alternates: { canonical: "/contact" },
-};
+  description:
+    "Get in touch with EduAltTech in Kakinada or online for AI classes, practical skill courses, tuition, paid mentoring, or school partnerships.",
+  path: "/contact",
+  keywords: mergeKeywords(CORE_KEYWORDS, [
+    "contact EduAltTech",
+    "EduAltTech Kakinada contact",
+    "AI classes enquiry",
+    "school partnership enquiry",
+  ]),
+});
 
 const ENQUIRY_TYPES = [
   "Looking for tuition or a mentor",
@@ -20,9 +29,16 @@ const ENQUIRY_TYPES = [
   "Partnerships and collaborations",
 ];
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const base = await siteUrl();
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "Contact", path: "/contact" },
+  ]);
+
   return (
     <div className="bg-paper">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       <section className="border-b border-slate-200 bg-paper-2">
         <div className={`${wrap} py-12 sm:py-16`}>
           <nav aria-label="Breadcrumb" className="mb-6">

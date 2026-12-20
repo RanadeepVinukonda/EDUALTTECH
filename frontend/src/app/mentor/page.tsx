@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import ChevronRight from "@mui/icons-material/ChevronRight";
 import ArrowForward from "@mui/icons-material/ArrowForward";
@@ -7,14 +8,23 @@ import Explore from "@mui/icons-material/Explore";
 import Psychology from "@mui/icons-material/Psychology";
 import Handshake from "@mui/icons-material/Handshake";
 import WorkspacePremium from "@mui/icons-material/WorkspacePremium";
+import { siteUrl } from "@/lib/site";
+import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safeJsonLd } from "@/lib/seo";
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export const metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Become a Mentor",
   description:
-    "Turn your skills into paid teaching. Learn what mentors do, how applications are reviewed, and how to apply.",
-};
+    "Turn your AI, engineering, or creative skills into paid teaching at EduAltTech. Apply to mentor specific courses online or in Kakinada.",
+  path: "/mentor",
+  keywords: mergeKeywords(CORE_KEYWORDS, [
+    "become a mentor",
+    "paid teaching role",
+    "AI mentor jobs India",
+    "tech mentor Kakinada",
+  ]),
+});
 
 const STEPS = [
   {
@@ -77,9 +87,16 @@ const CHECKLIST = [
   },
 ];
 
-export default function MentorPage() {
+export default async function MentorPage() {
+  const base = await siteUrl();
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "Become a Mentor", path: "/mentor" },
+  ]);
+
   return (
     <div className="bg-paper">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       {/* Full-Width Solid Brand-Green Split Hero */}
       <section className="border-b border-[#02481f] bg-[#025926] text-white">
         <div className={`${wrap} py-12 sm:py-16`}>

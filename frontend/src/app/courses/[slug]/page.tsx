@@ -9,6 +9,14 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import LibraryBooks from "@mui/icons-material/LibraryBooks";
 import { publicFetchStrict } from "@/lib/server-api";
 import { siteUrl } from "@/lib/site";
+import {
+  DEFAULT_OG_IMAGE,
+  breadcrumbSchema,
+  buildPageMetadata,
+  courseDetailSchema,
+  mergeKeywords,
+  safeJsonLd,
+} from "@/lib/seo";
 import type { CourseDetailResponse } from "@/lib/types";
 import CoverImage from "@/components/ui/CoverImage";
 import LinkButton from "@/components/ui/LinkButton";
@@ -32,26 +40,25 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const c = data?.course;
   if (!c) return { title: "Course" };
   const description = c.description.slice(0, 160);
-  return {
+  const keywords = mergeKeywords(
+    [c.title, c.domain, c.category, c.level ?? "", c.gradeLevel ?? ""],
+    c.tags,
+    c.features,
+    [
+      "AI classes in Kakinada",
+      "EduAltTech",
+      "edu startups",
+      "practical skill courses",
+      "mentor-led courses Kakinada",
+    ],
+  );
+  return buildPageMetadata({
     title: c.title,
     description,
-    alternates: { canonical: `/courses/${c.slug}` },
-    openGraph: {
-      type: "website",
-      siteName: "EduAltTech",
-      locale: "en_IN",
-      url: `/courses/${c.slug}`,
-      title: c.title,
-      description,
-      images: c.thumbnailUrl ? [c.thumbnailUrl] : undefined,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: c.title,
-      description,
-      images: c.thumbnailUrl ? [c.thumbnailUrl] : undefined,
-    },
-  };
+    path: `/courses/${c.slug}`,
+    keywords,
+    image: c.thumbnailUrl || DEFAULT_OG_IMAGE,
+  });
 }
 
 export default async function CourseDetailPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -93,44 +100,17 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
   const outcomes = outcomeLines.length > 1 ? outcomeLines : [];
   const skills = Array.from(new Set([...course.features, ...course.tags]));
 
-  const workload = lessonsTotal > 0 ? `PT${lessonsTotal}H` : undefined;
-  const courseJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Course",
-    name: course.title,
-    description: course.description,
-    url: `${base}/courses/${course.slug}`,
-    ...(course.thumbnailUrl ? { image: course.thumbnailUrl } : {}),
-    provider: { "@type": "EducationalOrganization", "@id": `${base}/#organization`, name: "EduAltTech" },
-    inLanguage: "en-IN",
-    offers: {
-      "@type": "Offer",
-      price: (course.pricePaise / 100).toFixed(2),
-      priceCurrency: course.currency,
-      category: course.pricePaise === 0 ? "Free" : "Paid",
-      availability: "https://schema.org/InStock",
-      url: `${base}/courses/${course.slug}`,
-    },
-    hasCourseInstance: {
-      "@type": "CourseInstance",
-      courseMode: "online",
-      ...(workload ? { courseWorkload: workload } : {}),
-    },
-  };
-  const breadcrumbJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: base },
-      { "@type": "ListItem", position: 2, name: "Courses", item: `${base}/courses` },
-      { "@type": "ListItem", position: 3, name: course.title, item: `${base}/courses/${course.slug}` },
-    ],
-  };
+  const courseJsonLd = courseDetailSchema(base, course, lessonsTotal);
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "Courses", path: "/courses" },
+    { name: course.title, path: `/courses/${course.slug}` },
+  ]);
 
   return (
     <div className="bg-paper">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(courseJsonLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(courseJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
 
       {/* Logo-Matched Solid Green Course Hero (#025926) */}
       <div className="border-b border-[#02481f] bg-[#025926] text-white">

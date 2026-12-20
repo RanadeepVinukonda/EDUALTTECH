@@ -10,15 +10,23 @@ import LibraryBooks from "@mui/icons-material/LibraryBooks";
 import School from "@mui/icons-material/School";
 import ProgramReveal from "@/components/landing/ProgramReveal";
 import LinkButton from "@/components/ui/LinkButton";
+import { siteUrl } from "@/lib/site";
+import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safeJsonLd } from "@/lib/seo";
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Services & Programs",
   description:
-    "EduAltTech offers structured dual-track courses, alternate education, tuition, free open modules, and paid mentoring roles for skilled people.",
-  alternates: { canonical: "/services" },
-};
+    "EduAltTech offers dual-track AI, technology, and creative arts courses, tuition, school AI programs in Kakinada, free open modules, and paid mentoring roles.",
+  path: "/services",
+  keywords: mergeKeywords(CORE_KEYWORDS, [
+    "school AI programs Kakinada",
+    "tuition Kakinada",
+    "dual-track courses",
+    "paid mentoring",
+  ]),
+});
 
 const INTRO_HIGHLIGHTS = [
   "Courses & tuition",
@@ -130,9 +138,16 @@ const STEPS = [
   },
 ];
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const base = await siteUrl();
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "Services & Programs", path: "/services" },
+  ]);
+
   return (
     <div className="bg-paper">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       {/* Intro */}
       <section className="relative overflow-hidden border-b border-rule bg-paper-2">
         <div

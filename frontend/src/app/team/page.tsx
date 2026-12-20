@@ -4,18 +4,33 @@ import ChevronRight from "@mui/icons-material/ChevronRight";
 import SectionHeading from "@/components/landing/SectionHeading";
 import TeamShowcase from "@/components/landing/TeamShowcase";
 import LinkButton from "@/components/ui/LinkButton";
+import { siteUrl } from "@/lib/site";
+import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safeJsonLd } from "@/lib/seo";
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Team",
-  description: "The people behind EduAltTech's courses and programs.",
-  alternates: { canonical: "/team" },
-};
+  description:
+    "Meet the educators, AI builders, and mentors behind EduAltTech's practical courses and school programs in Kakinada and online.",
+  path: "/team",
+  keywords: mergeKeywords(CORE_KEYWORDS, [
+    "EduAltTech team",
+    "AI educators Kakinada",
+    "Setsuzoku team",
+  ]),
+});
 
-export default function TeamPage() {
+export default async function TeamPage() {
+  const base = await siteUrl();
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "Team", path: "/team" },
+  ]);
+
   return (
     <div className="bg-paper">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       <section className="border-b border-slate-200 bg-paper-2">
         <div className={`${wrap} py-12 sm:py-16`}>
           <nav aria-label="Breadcrumb" className="mb-6">

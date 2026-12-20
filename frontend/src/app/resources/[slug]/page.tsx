@@ -2,6 +2,15 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { publicFetchStrict } from "@/lib/server-api";
+import { siteUrl } from "@/lib/site";
+import {
+  DEFAULT_OG_IMAGE,
+  SITE_NAME,
+  breadcrumbSchema,
+  buildPageMetadata,
+  mergeKeywords,
+  safeJsonLd,
+} from "@/lib/seo";
 import type { ResourceArticleDetailResponse } from "@/lib/types";
 import LinkButton from "@/components/ui/LinkButton";
 import ResourceArticleReader from "@/components/resources/ResourceArticleReader";
@@ -14,37 +23,117 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const { data } = await loadArticle(slug);
   const article = data?.article;
-  if (!article) return { title: "Resource — EduAltTech" };
+  if (!article) return { title: "Resource" };
 
   const description = article.description?.slice(0, 160) || "A free learning guide on EduAltTech.";
-  return {
-    title: `${article.title} — Free Learning Guide | EduAltTech`,
+  const keywords = mergeKeywords(
+    [
+      article.title,
+      article.category?.name ?? "",
+      article.subcategory?.name ?? "",
+      article.difficulty,
+    ],
+    article.tags,
+    ["EduAltTech", "free learning resources", "AI classes in Kakinada", "practical skill courses"],
+  );
+
+  return buildPageMetadata({
+    title: `${article.title} — Free Learning Guide`,
     description,
-    alternates: { canonical: `/resources/${article.slug}` },
-    openGraph: {
-      type: "article",
-      siteName: "EduAltTech",
-      locale: "en_IN",
-      url: `/resources/${article.slug}`,
-      title: article.title,
-      description,
-    },
-  };
+    path: `/resources/${article.slug}`,
+    type: "article",
+    image: article.coverUrl || DEFAULT_OG_IMAGE,
+    keywords,
+  });
 }
 
 export default async function ResourcePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { data, error } = await loadArticle(slug);
+  const [{ data, error }, base] = await Promise.all([loadArticle(slug), siteUrl()]);
 
   if (data?.article) {
+    const linkedCourse = data.article.linkedCourse ?? data.article.relatedCourse ?? null;
     const hydratedArticle = {
       ...data.article,
       isBookmarked: data.isBookmarked ?? data.article.isBookmarked,
       prevArticle: data.prev ?? data.article.prevArticle ?? null,
       nextArticle: data.next ?? data.article.nextArticle ?? null,
-      linkedCourse: data.article.linkedCourse ?? data.article.relatedCourse ?? null,
+      linkedCourse,
     };
-    return <ResourceArticleReader article={hydratedArticle} />;
+
+    const articleUrl = `${base}/resources/${hydratedArticle.slug}`;
+    const learningResourceJsonLd = {
+      "@context": "https://schema.org",
+      "@type": ["Article", "LearningResource"],
+      "@id": `${articleUrl}#resource`,
+      headline: hydratedArticle.title,
+      name: hydratedArticle.title,
+      description: hydratedArticle.description || "A free learning guide on EduAltTech.",
+      url: articleUrl,
+      image: hydratedArticle.coverUrl || `${base}${DEFAULT_OG_IMAGE}`,
+      educationalLevel: hydratedArticle.difficulty,
+      ...(hydratedArticle.estimatedMinutes > 0
+        ? { timeRequired: `PT${hydratedArticle.estimatedMinutes}M` }
+        : {}),
+      ...(hydratedArticle.tags.length > 0 ? { keywords: hydratedArticle.tags } : {}),
+      isAccessibleForFree: true,
+      inLanguage: "en-IN",
+      datePublished: hydratedArticle.createdAt,
+      dateModified: hydratedArticle.updatedAt,
+      publisher: {
+        "@type": "EducationalOrganization",
+        "@id": `${base}/#organization`,
+        name: SITE_NAME,
+        url: base,
+      },
+      ...(hydratedArticle.category
+        ? { about: hydratedArticle.category.name }
+        : {}),
+      ...(linkedCourse
+        ? {
+            mentions: {
+              "@type": "Course",
+              name: linkedCourse.title,
+              url: `${base}/courses/${linkedCourse.slug}`,
+            },
+            isPartOf: {
+              "@type": "Course",
+              name: linkedCourse.title,
+              url: `${base}/courses/${linkedCourse.slug}`,
+            },
+          }
+        : {}),
+    };
+
+    const breadcrumbItems: Array<{ name: string; path: string }> = [
+      { name: "Home", path: "/" },
+      { name: "Resources", path: "/resources" },
+    ];
+    if (hydratedArticle.category) {
+      breadcrumbItems.push({
+        name: hydratedArticle.category.name,
+        path: `/resources#${hydratedArticle.category.slug}`,
+      });
+    }
+    breadcrumbItems.push({
+      name: hydratedArticle.title,
+      path: `/resources/${hydratedArticle.slug}`,
+    });
+    const breadcrumbJsonLd = breadcrumbSchema(base, breadcrumbItems);
+
+    return (
+      <>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(learningResourceJsonLd) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+        />
+        <ResourceArticleReader article={hydratedArticle} />
+      </>
+    );
   }
 
   if (error) {

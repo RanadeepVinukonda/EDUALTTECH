@@ -10,15 +10,23 @@ import Lightbulb from "@mui/icons-material/Lightbulb";
 import WorkspacePremium from "@mui/icons-material/WorkspacePremium";
 import Psychology from "@mui/icons-material/Psychology";
 import TeamShowcase from "@/components/landing/TeamShowcase";
+import { siteUrl } from "@/lib/site";
+import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safeJsonLd } from "@/lib/seo";
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "About",
   description:
-    "EduAltTech helps learners build practical AI, entrepreneurship, and technology skills. A product by Setsuzoku.",
-  alternates: { canonical: "/about" },
-};
+    "EduAltTech is an edtech startup by Setsuzoku in Kakinada helping learners build practical AI, entrepreneurship, technology, and creative arts skills with paid working mentors.",
+  path: "/about",
+  keywords: mergeKeywords(CORE_KEYWORDS, [
+    "Setsuzoku",
+    "about EduAltTech",
+    "edtech startup Kakinada",
+    "practical learning",
+  ]),
+});
 
 const HERO_PILLARS = ["Courses", "Alternate education", "Tuition", "Paid mentoring"];
 
@@ -63,9 +71,16 @@ const APPROACH = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const base = await siteUrl();
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "About", path: "/about" },
+  ]);
+
   return (
     <div className="bg-paper">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       {/* Compact Full-Width Solid Brand-Green Split Hero with Classroom Photo */}
       <section className="border-b border-[#02481f] bg-[#025926] text-white">
         <div className={`${wrap} py-10 sm:py-12`}>

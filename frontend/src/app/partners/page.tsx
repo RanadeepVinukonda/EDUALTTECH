@@ -8,6 +8,8 @@ import PartnerStrip from "@/components/landing/PartnerStrip";
 import CoverImage from "@/components/ui/CoverImage";
 import LinkButton from "@/components/ui/LinkButton";
 import DataUnavailable from "@/components/landing/DataUnavailable";
+import { siteUrl } from "@/lib/site";
+import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safeJsonLd } from "@/lib/seo";
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
@@ -19,17 +21,29 @@ const TYPE_LABEL: Record<string, string> = {
   OTHER: "Organizations",
 };
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Partners & Organizations",
   description:
-    "Schools and organizations EduAltTech works with to support practical education and technology.",
-  alternates: { canonical: "/partners" },
-};
+    "Partner schools and organizations collaborating with EduAltTech on AI classes, practical education, and product-building programs in Kakinada and across India.",
+  path: "/partners",
+  keywords: mergeKeywords(CORE_KEYWORDS, [
+    "school partnerships Kakinada",
+    "partner schools EduAltTech",
+    "in-school AI programs",
+  ]),
+});
 
 export default async function PartnersPage() {
-  const orgs = await publicFetch<{ items: OrganizationItem[] }>("/cms/public/organizations");
+  const [base, orgs] = await Promise.all([
+    siteUrl(),
+    publicFetch<{ items: OrganizationItem[] }>("/cms/public/organizations"),
+  ]);
   const items = orgs?.items ?? [];
   const failed = orgs === null;
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "Partners & Organizations", path: "/partners" },
+  ]);
 
   const groups = Object.entries(
     items.reduce<Record<string, OrganizationItem[]>>((acc, o) => {
@@ -40,6 +54,7 @@ export default async function PartnersPage() {
 
   return (
     <div className="bg-paper">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       <section className="border-b border-slate-200 bg-paper-2">
         <div className={`${wrap} py-12 sm:py-16`}>
           <nav aria-label="Breadcrumb" className="mb-6">

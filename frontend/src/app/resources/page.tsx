@@ -6,25 +6,80 @@ import LibraryBooks from "@mui/icons-material/LibraryBooks";
 import AccessTime from "@mui/icons-material/AccessTime";
 import Explore from "@mui/icons-material/Explore";
 import { publicFetch } from "@/lib/server-api";
+import { siteUrl } from "@/lib/site";
+import {
+  CORE_KEYWORDS,
+  breadcrumbSchema,
+  buildPageMetadata,
+  itemListSchema,
+  mergeKeywords,
+  safeJsonLd,
+} from "@/lib/seo";
 import type { ResourceLearningPathCategory } from "@/lib/types";
 import StructuredResourceLibrary from "@/components/resources/StructuredResourceLibrary";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Free Resources & Knowledge Library",
   description:
-    "Explore comprehensive, self-paced tutorials and guides across Technology, Computer Science, Academics, Creative Arts, and Professional Skills on EduAltTech. Free forever.",
-  alternates: { canonical: "/resources" },
-};
+    "Explore comprehensive, self-paced tutorials and guides across AI, Technology, Computer Science, Academics, Creative Arts, and Professional Skills on EduAltTech. Free forever.",
+  path: "/resources",
+  keywords: mergeKeywords(CORE_KEYWORDS, [
+    "free AI tutorials",
+    "free coding notes",
+    "open learning resources",
+    "self-paced study guides",
+  ]),
+});
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
 export default async function ResourcesPage() {
-  const learningPathData = await publicFetch<{ categories: ResourceLearningPathCategory[] }>(
-    "/resources/learning-path",
-    {},
-    120,
-  );
+  const [base, learningPathData] = await Promise.all([
+    siteUrl(),
+    publicFetch<{ categories: ResourceLearningPathCategory[] }>(
+      "/resources/learning-path",
+      {},
+      120,
+    ),
+  ]);
   const categories = learningPathData?.categories ?? [];
+
+  const allTutorials = categories.flatMap((cat) => [
+    ...cat.articles,
+    ...cat.subcategories.flatMap((sub) => sub.articles),
+  ]);
+  const seenSlugs = new Set<string>();
+  const uniqueTutorialItems = allTutorials
+    .filter((a) => {
+      if (!a.slug || seenSlugs.has(a.slug)) return false;
+      seenSlugs.add(a.slug);
+      return true;
+    })
+    .map((a) => ({
+      name: a.title,
+      url: `${base}/resources/${a.slug}`,
+      description: a.description,
+    }));
+
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "Resources", path: "/resources" },
+  ]);
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "@id": `${base}/resources#collection`,
+    name: "EduAltTech Free Resources & Knowledge Library",
+    description:
+      "Self-paced tutorials and guides across AI, technology, computer science, creative arts, and professional skills — free forever.",
+    url: `${base}/resources`,
+    isAccessibleForFree: true,
+    isPartOf: { "@id": `${base}/#website` },
+    publisher: { "@id": `${base}/#organization` },
+    ...(uniqueTutorialItems.length > 0
+      ? { mainEntity: itemListSchema(uniqueTutorialItems) }
+      : {}),
+  };
 
   const totalTutorials = categories.reduce(
     (sum, cat) =>
@@ -44,6 +99,14 @@ export default async function ResourcesPage() {
 
   return (
     <div className="min-h-screen bg-paper">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(collectionJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       {/* Editorial Dot-Grid Library Header */}
       <section
         className="border-b border-rule bg-paper-2 py-12 sm:py-16"

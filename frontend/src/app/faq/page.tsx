@@ -4,14 +4,23 @@ import ChevronRight from "@mui/icons-material/ChevronRight";
 import SectionHeading from "@/components/landing/SectionHeading";
 import FaqBrowser, { type FaqItem } from "@/components/help/FaqBrowser";
 import LinkButton from "@/components/ui/LinkButton";
+import { siteUrl } from "@/lib/site";
+import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safeJsonLd } from "@/lib/seo";
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Help & FAQ",
-  description: "Answers to common questions about accounts, courses, payments, mentors, and policies.",
-  alternates: { canonical: "/faq" },
-};
+  description:
+    "Answers to common questions about EduAltTech accounts, AI classes in Kakinada & online, practical skill courses, payments, paid mentors, and policies.",
+  path: "/faq",
+  keywords: mergeKeywords(CORE_KEYWORDS, [
+    "EduAltTech FAQ",
+    "AI classes Kakinada FAQ",
+    "course enrollment help",
+    "mentor application FAQ",
+  ]),
+});
 
 const items: FaqItem[] = [
   {
@@ -44,6 +53,34 @@ const items: FaqItem[] = [
       <p>
         No. You can browse the course catalogue, view course details, and read about us without signing in. You
         will be asked to sign in when you want to enrol or save a course.
+      </p>
+    ),
+  },
+  {
+    id: "kakinada-ai-classes",
+    category: "Courses & learning",
+    question: "Does EduAltTech offer AI classes in Kakinada and online?",
+    answer: (
+      <p>
+        Yes. Based in Kakinada, Andhra Pradesh, EduAltTech runs practical AI, software engineering, and creative
+        arts programs online as well as in partner school classrooms in Kakinada, alongside free open learning
+        guides. Browse{" "}
+        <Link href="/courses" className="font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2">
+          our course catalog
+        </Link>{" "}
+        to see current programs.
+      </p>
+    ),
+  },
+  {
+    id: "edu-startup-approach",
+    category: "Courses & learning",
+    question: "What makes EduAltTech different from other edu startups?",
+    answer: (
+      <p>
+        EduAltTech (a product by Setsuzoku, registered with MSME) pairs structured dual-track roadmaps across
+        technology and creative arts with working practitioners who are paid per-course mentors — plus a zero-paywall
+        open resource library so learners can start exploring before enrolling.
       </p>
     ),
   },
@@ -136,6 +173,8 @@ const FAQ_SCHEMA: Array<{ q: string; a: string }> = [
   { q: "How do I create an account?", a: "Register with your email address. We send a one-time code to that email, and you enter it to confirm the address before finishing your account details." },
   { q: "Why am I asked to verify my email?", a: "Verifying your email confirms the address belongs to you and keeps your account secure. Until it is verified, you cannot complete sign-in." },
   { q: "Do I need an account to browse courses?", a: "No. You can browse the course catalogue, view course details, and read about us without signing in. You will be asked to sign in when you want to enrol or save a course." },
+  { q: "Does EduAltTech offer AI classes in Kakinada and online?", a: "Yes. Based in Kakinada, Andhra Pradesh, EduAltTech runs practical AI, software engineering, and creative arts programs online as well as in partner school classrooms in Kakinada, alongside free open learning guides. Browse our course catalog to see current programs." },
+  { q: "What makes EduAltTech different from other edu startups?", a: "EduAltTech (a product by Setsuzoku, registered with MSME) pairs structured dual-track roadmaps across technology and creative arts with working practitioners who are paid per-course mentors — plus a zero-paywall open resource library so learners can start exploring before enrolling." },
   { q: "Are all courses paid?", a: "No. Some courses are free and you can join them directly. Paid courses require payment, and access is granted once the payment is verified and your enrolment succeeds." },
   { q: "How do I enrol in a course?", a: "Open a course and use the enrolment action. Free courses are joined immediately; paid courses take you to checkout. You can also save courses to your wishlist to return to them later." },
   { q: "How do I become a mentor?", a: "Mentorship is per course. From a course you are interested in teaching, you can apply to mentor it. Applications are reviewed by our team, and teaching access is granted only after approval. You cannot be both a learner and a mentor in the same course." },
@@ -154,10 +193,17 @@ const faqJsonLd = {
   })),
 };
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const base = await siteUrl();
+  const breadcrumbJsonLd = breadcrumbSchema(base, [
+    { name: "Home", path: "/" },
+    { name: "Help & FAQ", path: "/faq" },
+  ]);
+
   return (
     <div className="bg-paper">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
       <section className="border-b border-slate-200 bg-paper-2">
         <div className={`${wrap} py-12 sm:py-16`}>
           <nav aria-label="Breadcrumb" className="mb-6">

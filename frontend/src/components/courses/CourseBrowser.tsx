@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import Search from "@mui/icons-material/Search";
@@ -54,7 +54,21 @@ function SkeletonGrid() {
   );
 }
 
-export default function CourseBrowser({ basePath = "/courses" }: { basePath?: string } = {}) {
+interface CourseBrowserProps {
+  basePath?: string;
+  initialItems?: CourseListItem[];
+  initialTotal?: number;
+  initialHasMore?: boolean;
+  initialCategories?: string[];
+}
+
+export default function CourseBrowser({
+  basePath = "/courses",
+  initialItems,
+  initialTotal,
+  initialHasMore,
+  initialCategories,
+}: CourseBrowserProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const reduceMotion = useReducedMotion();
@@ -72,12 +86,14 @@ export default function CourseBrowser({ basePath = "/courses" }: { basePath?: st
   const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
   const hasFilters = Boolean(q || category || type || sort !== "newest" || page > 1);
 
+  const hasSeededDefaultRef = useRef(initialItems !== undefined && !hasFilters);
+
   const [term, setTerm] = useState(q);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [items, setItems] = useState<CourseListItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<string[]>(initialCategories ?? []);
+  const [items, setItems] = useState<CourseListItem[]>(initialItems ?? []);
+  const [total, setTotal] = useState(initialTotal ?? initialItems?.length ?? 0);
+  const [hasMore, setHasMore] = useState(initialHasMore ?? false);
+  const [loading, setLoading] = useState(initialItems === undefined || hasFilters);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
 
@@ -105,12 +121,19 @@ export default function CourseBrowser({ basePath = "/courses" }: { basePath?: st
   }, [term, q, replaceParams]);
 
   useEffect(() => {
+    if (initialCategories !== undefined && nonce === 0) return;
     api<{ categories: string[] }>("/courses/categories", { method: "GET", auth: false })
       .then((d) => setCategories(d.categories))
       .catch(() => setCategories([]));
-  }, [nonce]);
+  }, [initialCategories, nonce]);
 
   useEffect(() => {
+    if (!hasFilters && hasSeededDefaultRef.current && nonce === 0) {
+      return;
+    }
+    if (hasFilters) {
+      hasSeededDefaultRef.current = false;
+    }
     const ctrl = new AbortController();
     setLoading(true);
     setError(null);
@@ -136,7 +159,7 @@ export default function CourseBrowser({ basePath = "/courses" }: { basePath?: st
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [q, category, type, sort, page, nonce]);
+  }, [q, category, type, sort, page, hasFilters, nonce]);
 
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
   const showNoResults = !loading && !error && total === 0 && hasFilters;

@@ -1,14 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { siteUrl } from "@/lib/site";
+import {
+  CORE_KEYWORDS,
+  DEFAULT_OG_IMAGE,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SOCIAL_PROFILES,
+  mergeKeywords,
+  safeJsonLd,
+} from "@/lib/seo";
 import Chrome from "@/components/layout/Chrome";
 import AuthProvider from "@/components/app/AuthProvider";
 import Toaster from "@/components/ui/Toaster";
 import "./globals.css";
-
-const SITE_NAME = "EduAltTech";
-const SITE_DESCRIPTION =
-  "Edu Alt Tech (EduAltTech) — courses, mentors, and structured roadmaps for ambitious learners. Learn in-demand skills with real mentors. A product by Setsuzoku.";
 
 export const viewport: Viewport = {
   themeColor: "#ffffff",
@@ -52,22 +57,20 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     metadataBase,
-    title: { default: "EduAltTech — Learn. Build. Grow.", template: "%s · EduAltTech" },
+    title: { default: "EduAltTech — Best AI Classes in Kakinada & Online | Practical Skill Courses", template: "%s · EduAltTech" },
     description: SITE_DESCRIPTION,
     applicationName: SITE_NAME,
-    keywords: [
-      "EduAltTech",
-      "Edu Alt Tech",
+    keywords: mergeKeywords(CORE_KEYWORDS, [
       "EduTech",
       "Edu Tech",
       "edtech India",
-      "online courses India",
       "learn AI",
       "entrepreneurship courses",
       "tech mentorship",
       "structured roadmaps",
       "career skills",
-    ],
+      "free learning resources",
+    ]),
     authors: [{ name: "Setsuzoku" }],
     creator: "Setsuzoku",
     publisher: "Setsuzoku",
@@ -90,15 +93,15 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: SITE_NAME,
       locale: "en_IN",
       url: "/",
-      title: "EduAltTech — Learn. Build. Grow.",
+      title: "EduAltTech — Best AI Classes in Kakinada & Online | Practical Skill Courses",
       description: SITE_DESCRIPTION,
-      images: [{ url: "/media/photos/og-image.jpg", width: 1200, height: 630, alt: "EduAltTech" }],
+      images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: "EduAltTech — Practical AI, Tech & Creative Arts Courses" }],
     },
     twitter: {
       card: "summary_large_image",
-      title: "EduAltTech — Learn. Build. Grow.",
+      title: "EduAltTech — Best AI Classes in Kakinada & Online | Practical Skill Courses",
       description: SITE_DESCRIPTION,
-      images: ["/media/photos/og-image.jpg"],
+      images: [DEFAULT_OG_IMAGE],
     },
   };
 }
@@ -109,22 +112,42 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "EducationalOrganization",
+        "@type": ["EducationalOrganization", "LocalBusiness"],
         "@id": `${base}/#organization`,
         name: SITE_NAME,
-        alternateName: ["Edu Alt Tech", "EduTech", "Edu Tech"],
+        alternateName: ["Edu Alt Tech", "EduTech", "Edu Tech", "EduAltTech Kakinada"],
         url: base,
         logo: `${base}/media/brand/logo.png`,
+        image: `${base}${DEFAULT_OG_IMAGE}`,
         description: SITE_DESCRIPTION,
         email: "info@edualttech.com",
         foundingDate: "2024",
-        sameAs: ["https://www.linkedin.com/company/edu-alt-tech"],
+        sameAs: [...SOCIAL_PROFILES],
+        parentOrganization: {
+          "@type": "Organization",
+          name: "Setsuzoku",
+          url: "https://setsuzoku.in",
+        },
         address: {
           "@type": "PostalAddress",
           addressLocality: "Kakinada",
           addressRegion: "Andhra Pradesh",
           addressCountry: "IN",
         },
+        areaServed: [
+          { "@type": "City", name: "Kakinada" },
+          { "@type": "State", name: "Andhra Pradesh" },
+          { "@type": "Country", name: "India" },
+          { "@type": "AdministrativeArea", name: "Online Worldwide" },
+        ],
+        knowsAbout: [
+          "Artificial Intelligence",
+          "AI Classes in Kakinada",
+          "Full-Stack Software Engineering",
+          "Edu Startups",
+          "EdTech Mentorship",
+          "Practical Tech and Creative Skills",
+        ],
       },
       {
         "@type": "WebSite",
@@ -151,7 +174,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="dns-prefetch" href="https://images.pexels.com" />
       </head>
       <body suppressHydrationWarning className="flex min-h-dvh flex-col font-sans">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
         <AuthProvider>
           <a
             href="#main"

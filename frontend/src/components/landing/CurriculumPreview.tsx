@@ -14,13 +14,15 @@ interface ListResponse {
   hasMore: boolean;
 }
 
-export default function CurriculumPreview() {
-  const [items, setItems] = useState<CourseListItem[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function CurriculumPreview({ initialItems }: { initialItems?: CourseListItem[] } = {}) {
+  const hasSeed = initialItems !== undefined;
+  const [items, setItems] = useState<CourseListItem[]>(initialItems ?? []);
+  const [loading, setLoading] = useState(!hasSeed);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    if (hasSeed && reloadKey === 0) return;
     const ctrl = new AbortController();
     setLoading(true);
     setError(null);
@@ -39,7 +41,7 @@ export default function CurriculumPreview() {
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [reloadKey]);
+  }, [hasSeed, reloadKey]);
 
   return (
     <section className="border-b border-rule bg-paper-2 py-12 sm:py-16">
