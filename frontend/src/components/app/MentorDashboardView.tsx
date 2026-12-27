@@ -5,16 +5,19 @@ import Link from "next/link";
 import PlayArrow from "@mui/icons-material/PlayArrow";
 import { apiGet, apiPatch } from "@/lib/api";
 import type { Application, DashboardData, MeetingRow, MentoringRow } from "@/lib/app-types";
+import type { CourseListItem } from "@/lib/types";
 import { APPLICATION_STATUS_META } from "@/lib/mentor";
 import { formatCountdown, formatDate } from "@/lib/format";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import Spinner from "@/components/ui/Spinner";
 import ErrorState from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
+import ExploreCoursesEmptyState from "@/components/app/ExploreCoursesEmptyState";
 import { meetingLabel } from "@/components/landing/CourseCardLive";
 
 export default function MentorDashboardView() {
   const [courses, setCourses] = useState<MentoringRow[] | null>(null);
+  const [exploreCourses, setExploreCourses] = useState<CourseListItem[]>([]);
   const [apps, setApps] = useState<Application[] | null>(null);
   const [upcomingMeetings, setUpcomingMeetings] = useState<MeetingRow[]>([]);
   const [oneOnOneSessions, setOneOnOneSessions] = useState<MeetingRow[]>([]);
@@ -25,12 +28,14 @@ export default function MentorDashboardView() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [mine, appData, dash] = await Promise.all([
+      const [mine, appData, dash, catalog] = await Promise.all([
         apiGet<MyCoursesPayload>("/courses/mine"),
         apiGet<{ applications: Application[] }>("/applications/mine"),
         apiGet<DashboardData>("/dashboard").catch(() => null),
+        apiGet<{ items: CourseListItem[] }>("/courses", { limit: 3, sort: "newest" }).catch(() => null),
       ]);
       setCourses(mine.mentoring);
+      setExploreCourses(catalog?.items ?? []);
       setApps(appData.applications);
       const teachingIds = new Set(mine.mentoring.map((m) => m.courseId));
       setUpcomingMeetings((dash?.upcomingMeetings ?? []).filter((m) => teachingIds.has(m.courseId)));
@@ -134,15 +139,21 @@ export default function MentorDashboardView() {
       )}
 
       <section aria-labelledby="teaching-h">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="teaching-h" className="font-display text-lg font-semibold text-ink-900">Courses teaching</h2>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 id="teaching-h" className="font-display text-lg font-semibold text-ink-900">
+              {courses.length > 0 ? "Courses teaching" : "Explore courses to mentor"}
+            </h2>
+            {courses.length === 0 && (
+              <p className="mt-1 text-sm text-muted">
+                You haven&apos;t started mentoring a course yet — explore our Education and Alternate Skill tracks.
+              </p>
+            )}
+          </div>
           <p className="text-xs text-slate-500">{courses.length} assigned course{courses.length === 1 ? "" : "s"}</p>
         </div>
         {courses.length === 0 ? (
-          <EmptyState
-            title="No teaching assignments"
-            description="You are not assigned to teach any course yet. Apply directly from any course page."
-          />
+          <ExploreCoursesEmptyState mode="mentor" courses={exploreCourses} />
         ) : (
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-paper">
             {courses.map((c) => (

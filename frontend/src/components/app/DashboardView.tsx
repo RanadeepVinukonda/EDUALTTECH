@@ -10,7 +10,6 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import Handshake from "@mui/icons-material/Handshake";
 import EmojiEvents from "@mui/icons-material/EmojiEvents";
 import PlayArrow from "@mui/icons-material/PlayArrow";
-import CheckCircle from "@mui/icons-material/CheckCircle";
 import NotificationsNone from "@mui/icons-material/NotificationsNone";
 import CampaignOutlined from "@mui/icons-material/CampaignOutlined";
 import ChatBubbleOutlineOutlined from "@mui/icons-material/ChatBubbleOutlineOutlined";
@@ -26,6 +25,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import ErrorState from "@/components/ui/ErrorState";
 import type { CourseListItem } from "@/lib/types";
 import ProgressView from "./ProgressView";
+import ExploreCoursesEmptyState from "./ExploreCoursesEmptyState";
 import Spinner from "@/components/ui/Spinner";
 import CourseCardLive from "@/components/landing/CourseCardLive";
 import { cn } from "@/lib/cn";
@@ -645,39 +645,7 @@ export default function DashboardView() {
             </div>
 
             {enrolledCount === 0 ? (
-              <div className="space-y-6">
-                <div className="overflow-hidden rounded-2xl border border-rule bg-white p-6 shadow-elev1 sm:p-8">
-                  <h3 className="font-display text-xl font-bold text-ink sm:text-2xl">
-                    Ready to start? Explore our courses.
-                  </h3>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
-                    Pick a course across Technology or Alternate Skills, choose your mentor, and begin guided 1-on-1 learning.
-                  </p>
-                  <div className="mt-5 flex flex-wrap gap-3">
-                    <Link
-                      href="/dashboard/courses"
-                      className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:bg-brand-700"
-                    >
-                      <CheckCircle sx={{ fontSize: 17 }} /> Explore courses
-                    </Link>
-                    <Link
-                      href="/resources"
-                      className="inline-flex h-11 items-center rounded-xl border border-rule bg-white px-5 text-sm font-semibold text-ink hover:bg-paper-2"
-                    >
-                      Read free resources
-                    </Link>
-                  </div>
-                </div>
-                {explore.length > 0 && (
-                  <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                    {explore.map((c) => (
-                      <li key={c.id} className="min-w-0">
-                        <CourseCardLive course={c} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
+              <ExploreCoursesEmptyState mode="seeker" courses={explore} />
             ) : (
               <div className="space-y-6">
                 <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -784,18 +752,25 @@ export default function DashboardView() {
 
           {/* Courses Teaching */}
           <section>
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-xl font-semibold text-ink">
-                Courses teaching ({data.mentoring.length})
-              </h2>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-ink">
+                  {data.mentoring.length > 0
+                    ? `Courses teaching (${data.mentoring.length})`
+                    : "Explore courses to mentor"}
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  {data.mentoring.length > 0
+                    ? "Manage your active cohorts, live sessions, and student discussions."
+                    : "You haven't started mentoring a course yet — explore our Education and Alternate Skill tracks."}
+                </p>
+              </div>
               <Link href="/dashboard/mentor" className="text-sm font-semibold text-accent hover:underline">
                 Manage mentor hub
               </Link>
             </div>
             {data.mentoring.length === 0 ? (
-              <div className="rounded-2xl border border-rule bg-white p-6 text-sm text-muted">
-                You are not teaching any course yet. Apply to mentor directly inside any course page.
-              </div>
+              <ExploreCoursesEmptyState mode="mentor" courses={explore} />
             ) : (
               <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {data.mentoring.map((row) => (
