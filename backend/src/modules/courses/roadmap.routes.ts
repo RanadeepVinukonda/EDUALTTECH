@@ -186,6 +186,16 @@ const lessonBody = z.object({
   isPublished: z.boolean().optional(),
 });
 
+const lessonPatchBody = z.object({
+  title: z.string().trim().min(2).max(160).optional(),
+  type: z.enum(["VIDEO", "READING", "PROJECT"]).optional(),
+  contentUrl: z.string().url().nullable().optional(),
+  textContent: z.string().max(100_000).nullable().optional(),
+  resourceArticleId: z.string().nullable().optional(),
+  isPublished: z.boolean().optional(),
+  order: z.number().int().min(1).optional(),
+});
+
 async function lessonContext(lessonId: string) {
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
@@ -246,7 +256,7 @@ router.post("/topics/:topicId/lessons", requireAuth, validate({ body: lessonBody
   res.status(201).json({ success: true, data: { lesson } });
 });
 
-router.patch("/lessons/:id", requireAuth, validate({ body: lessonBody.partial().extend({ order: z.number().int().min(1).optional() }) }), async (req, res) => {
+router.patch("/lessons/:id", requireAuth, validate({ body: lessonPatchBody }), async (req, res) => {
   const lesson = await lessonContext(req.params.id);
   const access = await getCourseAccess(lesson.courseId, req.user!);
   if (!access.isStaff) throw ApiError.forbidden("Mentor or course-owner access required");

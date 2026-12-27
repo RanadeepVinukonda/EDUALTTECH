@@ -551,11 +551,27 @@ router.post("/articles", requireAuth, requireRole("ADMIN"), validate({ body: art
   res.status(201).json({ success: true, data: { article } });
 });
 
+const articlePatchBody = z.object({
+  title: z.string().trim().min(3).max(200).optional(),
+  slug: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().min(5).max(1000).optional(),
+  content: z.string().min(10).max(500_000).optional(),
+  categoryId: z.string().min(1).optional(),
+  subcategoryId: z.string().nullable().optional(),
+  difficulty: z.enum(["Beginner", "Intermediate", "Advanced"]).optional(),
+  estimatedMinutes: z.number().int().min(1).max(240).optional(),
+  coverUrl: z.string().url().nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+  isPublished: z.boolean().optional(),
+  isFeatured: z.boolean().optional(),
+  relatedCourseId: z.string().nullable().optional(),
+});
+
 router.patch(
   "/articles/:id",
   requireAuth,
   requireRole("ADMIN"),
-  validate({ body: articleBody.partial() }),
+  validate({ body: articlePatchBody }),
   async (req, res) => {
     const input = body<Record<string, unknown>>(req);
     const existing = await prisma.resourceArticle.findUnique({ where: { id: req.params.id } });

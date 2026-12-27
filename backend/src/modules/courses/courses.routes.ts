@@ -420,6 +420,27 @@ const nestedChapterSchema = z.object({
   topics: z.array(nestedTopicSchema).optional(),
 });
 
+const coursePatchBody = z.object({
+  title: z.string().trim().min(3).max(160).optional(),
+  description: z.string().trim().min(10).max(8000).optional(),
+  type: z.enum(["EDUCATION", "ALTERNATIVE_EDUCATION"]).optional(),
+  category: z.string().trim().max(80).optional(),
+  domain: z.string().trim().min(1).max(80).optional(),
+  gradeLevel: z.string().trim().max(40).nullable().optional(),
+  level: z.string().trim().max(40).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+  features: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
+  prerequisites: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+  learningOutcomes: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+  targetAudience: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+  durationHours: z.number().int().min(1).max(1000).nullable().optional(),
+  pricePaise: z.number().int().min(0).max(10_000_000).optional(),
+  thumbnailUrl: z.string().url().nullable().optional(),
+  roadmapTitle: z.string().trim().max(160).nullable().optional(),
+  roadmapSummary: z.string().trim().max(2000).nullable().optional(),
+  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
+});
+
 const courseBody = z.object({
   title: z.string().trim().min(3).max(160),
   description: z.string().trim().min(10).max(8000),
@@ -508,12 +529,8 @@ router.post("/", requireAuth, validate({ body: courseBody }), async (req, res) =
 
 // ── Update + lifecycle (admin/creator) ─────────────────────────────
 
-router.patch("/:id", requireAuth, validate({ body: courseBody.partial().omit({ initialChapters: true }).extend({
-  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
-}) }), async (req, res) => {
-  const { status, ...patch } = body<Omit<z.infer<typeof courseBody>, "initialChapters"> & {
-    status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
-  }>(req);
+router.patch("/:id", requireAuth, validate({ body: coursePatchBody }), async (req, res) => {
+  const { status, ...patch } = body<z.infer<typeof coursePatchBody>>(req);
   const course = await prisma.course.findUnique({ where: { id: req.params.id } });
   if (!course) throw ApiError.notFound("Course not found");
   await assertCourseOwner(course.id, req.user!);

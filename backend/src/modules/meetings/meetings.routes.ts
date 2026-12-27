@@ -30,6 +30,20 @@ const meetingBody = z.object({
   lessonId: z.string().nullable().optional(),
 });
 
+const meetingPatchBody = z.object({
+  title: z.string().trim().min(2).max(160).optional(),
+  description: z.string().trim().max(4000).nullable().optional(),
+  scheduledAt: z.coerce.date().optional(),
+  durationMin: z.number().int().min(15).max(480).optional(),
+  meetingUrl: z.string().url().nullable().optional(),
+  isLinkShared: z.boolean().optional(),
+  sessionKind: z.enum(["COHORT_CLASS", "ONE_ON_ONE"]).optional(),
+  learnerUserId: z.string().nullable().optional(),
+  chapterId: z.string().nullable().optional(),
+  topicId: z.string().nullable().optional(),
+  lessonId: z.string().nullable().optional(),
+});
+
 /**
  * A meeting's chapter/topic/lesson must all belong to the meeting's course and
  * form a valid chain. Without this a mentor could attach a session to another
@@ -253,7 +267,7 @@ router.post(
   },
 );
 
-router.patch("/meetings/:id", requireAuth, validate({ body: meetingBody.partial() }), async (req, res) => {
+router.patch("/meetings/:id", requireAuth, validate({ body: meetingPatchBody }), async (req, res) => {
   const meeting = await meetingCourse(req.params.id);
   const access = await getCourseAccess(meeting.courseId, req.user!);
   if (!access.isStaff) throw ApiError.forbidden("Mentor or course-owner access required");

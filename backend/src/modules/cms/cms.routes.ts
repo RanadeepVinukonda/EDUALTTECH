@@ -209,6 +209,17 @@ const workBody = z.object({
   isPublished: z.boolean().optional(),
 });
 
+const workPatchBody = z.object({
+  title: z.string().trim().min(2).max(160).optional(),
+  summary: z.string().trim().min(2).max(600).optional(),
+  body: z.string().trim().max(20_000).nullable().optional(),
+  category: z.string().trim().max(80).optional(),
+  coverUrl: z.string().url().nullable().optional(),
+  mediaIds: z.array(z.string()).max(30).optional(),
+  organizationId: z.string().nullable().optional(),
+  isPublished: z.boolean().optional(),
+});
+
 admin.get("/work", async (_req, res) => {
   const items = await prisma.workItem.findMany({
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
@@ -235,7 +246,7 @@ admin.post("/work", validate({ body: workBody }), async (req, res) => {
   res.status(201).json({ success: true, data: { item } });
 });
 
-admin.patch("/work/:id", validate({ body: workBody.partial() }), async (req, res) => {
+admin.patch("/work/:id", validate({ body: workPatchBody }), async (req, res) => {
   const existing = await prisma.workItem.findUnique({ where: { id: req.params.id }, select: { isPublished: true, title: true } });
   if (!existing) throw ApiError.notFound("Work item not found");
   const input = body<Partial<z.infer<typeof workBody>>>(req);
@@ -294,8 +305,19 @@ admin.post("/organizations", validate({ body: orgBody }), async (req, res) => {
   res.status(201).json({ success: true, data: { organization: org } });
 });
 
-admin.patch("/organizations/:id", validate({ body: orgBody.partial() }), async (req, res) => {
-  const input = body<Partial<z.infer<typeof orgBody>>>(req);
+const orgPatchBody = z.object({
+  name: z.string().trim().min(2).max(160).optional(),
+  type: z.enum(["SCHOOL", "PARTNER", "FRANCHISE", "NGO", "OTHER"]).optional(),
+  summary: z.string().trim().max(600).nullable().optional(),
+  description: z.string().trim().max(10_000).nullable().optional(),
+  logoUrl: z.string().url().nullable().optional(),
+  websiteUrl: z.string().url().nullable().optional(),
+  contactEmail: z.string().trim().email().nullable().optional(),
+  isPublished: z.boolean().optional(),
+});
+
+admin.patch("/organizations/:id", validate({ body: orgPatchBody }), async (req, res) => {
+  const input = body<z.infer<typeof orgPatchBody>>(req);
   const slug = input.name
     ? await uniqueSlug(input.name, async (candidate) =>
         Boolean(await prisma.organization.findFirst({ where: { slug: candidate, id: { not: req.params.id } }, select: { id: true } })),
