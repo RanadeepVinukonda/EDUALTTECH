@@ -6,8 +6,6 @@ import { Tabs } from "@base-ui/react/tabs";
 import NumberFlow from "@number-flow/react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import ArrowForward from "@mui/icons-material/ArrowForward";
-import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
-import AutoStoriesOutlined from "@mui/icons-material/AutoStoriesOutlined";
 import { cn } from "@/lib/cn";
 
 interface DualScenario {
@@ -26,7 +24,7 @@ interface DualScenario {
 const SCENARIOS: DualScenario[] = [
   {
     id: "ai-pottery",
-    tabLabel: "AI · Pottery",
+    tabLabel: "AI + Pottery",
     mentorCourse: "Applied AI & Agents",
     mentorDomain: "Technology",
     mentorSchedule: "Thu · 7:00 PM",
@@ -38,7 +36,7 @@ const SCENARIOS: DualScenario[] = [
   },
   {
     id: "guitar-python",
-    tabLabel: "Guitar · Python",
+    tabLabel: "Guitar + Python",
     mentorCourse: "Acoustic Guitar & Harmony",
     mentorDomain: "Music & Vocals",
     mentorSchedule: "Wed · 6:30 PM",
@@ -50,7 +48,7 @@ const SCENARIOS: DualScenario[] = [
   },
   {
     id: "algo-dance",
-    tabLabel: "DSA · Dance",
+    tabLabel: "Systems + Dance",
     mentorCourse: "Algorithms & Systems",
     mentorDomain: "Core Engineering",
     mentorSchedule: "Tue · 8:00 PM",
@@ -74,21 +72,21 @@ export default function DualRoleSection() {
       className="border-b border-ink-800 bg-ink-950 py-16 text-paper sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-5 border-b border-ink-800 pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-6 border-b border-ink-800 pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-brand-300">
-              Dual-Role Account
-            </p>
             <h2
               id="dual-role-heading"
-              className="mt-2 font-display text-3xl font-semibold tracking-tight text-paper sm:text-4xl"
+              className="font-display text-3xl font-semibold leading-[1.06] tracking-tight text-paper sm:text-4xl"
             >
               Teach one craft. Learn another.
             </h2>
+            <p className="mt-2.5 text-sm text-ink-300 sm:text-base">
+              One login lets you mentor a paid cohort while learning in another studio every week.
+            </p>
           </div>
 
           <Tabs.Root value={activeId} onValueChange={setActiveId}>
-            <Tabs.List className="relative grid grid-cols-3 gap-1 rounded-xl border border-ink-800 bg-ink-900 p-1 sm:inline-flex">
+            <Tabs.List className="flex items-center gap-5 border-b border-ink-800 sm:gap-6">
               {SCENARIOS.map((item) => {
                 const active = item.id === activeId;
                 return (
@@ -96,18 +94,18 @@ export default function DualRoleSection() {
                     key={item.id}
                     value={item.id}
                     className={cn(
-                      "relative z-10 cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 sm:text-sm",
-                      active ? "text-ink-950" : "text-ink-300 hover:text-paper",
+                      "relative cursor-pointer whitespace-nowrap pb-3 font-display text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 sm:text-sm",
+                      active ? "text-paper" : "text-ink-400 hover:text-ink-200",
                     )}
                   >
+                    {item.tabLabel}
                     {active && (
                       <motion.span
-                        layoutId="dual-role-pill"
-                        transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }}
-                        className="absolute inset-0 -z-10 rounded-lg bg-brand-400 shadow-xs"
+                        layoutId="dual-role-underline"
+                        transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 440, damping: 36 }}
+                        className="absolute inset-x-0 bottom-[-1px] h-[2px] bg-brand-400"
                       />
                     )}
-                    <span className="whitespace-nowrap">{item.tabLabel}</span>
                   </Tabs.Tab>
                 );
               })}
@@ -118,45 +116,37 @@ export default function DualRoleSection() {
         <AnimatePresence mode="wait">
           <motion.div
             key={scenario.id}
-            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
-            className="mt-8 grid overflow-hidden rounded-2xl border border-ink-800 lg:grid-cols-2"
+            transition={{ duration: 0.18 }}
+            className="mt-8 grid overflow-hidden rounded-xl border border-ink-800 lg:grid-cols-2"
           >
-            {/* LEFT PANEL: MENTOR */}
-            <div className="flex flex-col justify-between bg-ink-900 p-6 sm:p-8">
+            {/* MENTOR HALF */}
+            <div className="flex flex-col justify-between bg-ink-900 p-6 sm:p-9">
               <div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/30 bg-brand-500/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-brand-300">
-                    <SchoolOutlined sx={{ fontSize: 14 }} aria-hidden />
-                    Mentor Seat
+                <div className="flex items-center justify-between gap-3 border-b border-ink-800 pb-4 text-xs">
+                  <span className="font-mono font-semibold uppercase tracking-wider text-brand-400">
+                    Teaching as Mentor
                   </span>
-                  <span className="font-mono text-xs text-ink-300">{scenario.mentorDomain}</span>
+                  <span className="text-ink-300">{scenario.mentorDomain}</span>
                 </div>
 
-                <h3 className="mt-5 font-display text-2xl font-semibold text-paper sm:text-3xl">
+                <h3 className="mt-6 font-display text-2xl font-semibold text-paper sm:text-3xl">
                   {scenario.mentorCourse}
                 </h3>
 
-                <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-ink-800 bg-ink-950/60 p-4">
-                  <div>
-                    <p className="font-mono text-[11px] uppercase text-ink-400">Live Cohort</p>
-                    <p className="mt-1 font-display text-lg font-semibold text-paper tabular-nums">
-                      <NumberFlow value={scenario.mentorLearners} suffix=" seekers" />
-                    </p>
-                  </div>
-                  <div className="border-l border-ink-800 pl-3">
-                    <p className="font-mono text-[11px] uppercase text-ink-400">Next Class</p>
-                    <p className="mt-1 font-display text-base font-semibold text-brand-300">
-                      {scenario.mentorSchedule}
-                    </p>
-                  </div>
+                <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-300 tabular-nums">
+                  <span>
+                    Cohort of <strong className="font-semibold text-paper"><NumberFlow value={scenario.mentorLearners} /></strong> seekers
+                  </span>
+                  <span className="text-ink-600" aria-hidden>·</span>
+                  <span className="text-brand-300">{scenario.mentorSchedule}</span>
                 </div>
               </div>
 
-              <div className="mt-6 flex items-center justify-between border-t border-ink-800 pt-4 text-sm">
-                <span className="text-xs text-ink-400">Paid practitioner track</span>
+              <div className="mt-8 flex items-center justify-between border-t border-ink-800 pt-5 text-sm">
+                <span className="text-xs text-ink-400">Instructor workspace</span>
                 <Link
                   href="/mentor"
                   className="inline-flex items-center gap-1 font-semibold text-brand-400 transition-colors hover:text-brand-300"
@@ -167,39 +157,31 @@ export default function DualRoleSection() {
               </div>
             </div>
 
-            {/* RIGHT PANEL: SEEKER */}
-            <div className="flex flex-col justify-between bg-paper p-6 text-ink sm:p-8">
+            {/* SEEKER HALF */}
+            <div className="flex flex-col justify-between bg-paper p-6 text-ink sm:p-9">
               <div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-brand-700">
-                    <AutoStoriesOutlined sx={{ fontSize: 14 }} aria-hidden />
-                    Seeker Seat
+                <div className="flex items-center justify-between gap-3 border-b border-rule pb-4 text-xs">
+                  <span className="font-mono font-semibold uppercase tracking-wider text-brand-700">
+                    Learning as Seeker
                   </span>
-                  <span className="font-mono text-xs text-ink-2">{scenario.seekerDomain}</span>
+                  <span className="text-ink-2">{scenario.seekerDomain}</span>
                 </div>
 
-                <h3 className="mt-5 font-display text-2xl font-semibold text-ink-900 sm:text-3xl">
+                <h3 className="mt-6 font-display text-2xl font-semibold text-ink-900 sm:text-3xl">
                   {scenario.seekerCourse}
                 </h3>
 
-                <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-rule bg-[#ffffff] p-4 shadow-2xs">
-                  <div>
-                    <p className="font-mono text-[11px] uppercase text-muted">Studio Session</p>
-                    <p className="mt-1 font-display text-lg font-semibold text-ink-900 tabular-nums">
-                      <NumberFlow value={scenario.seekerDurationMins} suffix=" min" />
-                    </p>
-                  </div>
-                  <div className="border-l border-rule pl-3">
-                    <p className="font-mono text-[11px] uppercase text-muted">Next Class</p>
-                    <p className="mt-1 font-display text-base font-semibold text-brand-700">
-                      {scenario.seekerSchedule}
-                    </p>
-                  </div>
+                <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-2 tabular-nums">
+                  <span>
+                    <strong className="font-semibold text-ink-900"><NumberFlow value={scenario.seekerDurationMins} /> min</strong> live critique
+                  </span>
+                  <span className="text-rule" aria-hidden>·</span>
+                  <span className="font-medium text-brand-700">{scenario.seekerSchedule}</span>
                 </div>
               </div>
 
-              <div className="mt-6 flex items-center justify-between border-t border-rule pt-4 text-sm">
-                <span className="text-xs text-ink-2">Same login · Guided seat</span>
+              <div className="mt-8 flex items-center justify-between border-t border-rule pt-5 text-sm">
+                <span className="text-xs text-muted">Same profile · Learner seat</span>
                 <Link
                   href="/courses"
                   className="inline-flex items-center gap-1 font-semibold text-brand-700 transition-colors hover:text-brand-800"
