@@ -169,6 +169,7 @@ router.get("/mine", requireAuth, async (req, res) => {
 // ── Course detail by slug or id ────────────────────────────────────
 
 router.get("/:slug", optionalAuth, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
   const course = await prisma.course.findFirst({
     where: { OR: [{ id: req.params.slug }, { slug: req.params.slug }] },
     include: {

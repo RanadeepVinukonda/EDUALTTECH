@@ -16,6 +16,8 @@ import { api, apiPost, ApiError } from "@/lib/api";
 import { getSupabase } from "@/lib/supabase";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { notifyError, notifyLoading, notifySuccess } from "@/lib/notify";
+import { WISHLIST_CHANGED_EVENT } from "@/components/app/WishlistView";
 import { trackEvent } from "@/lib/analytics";
 import type { Me } from "@/lib/app-types";
 import type { CourseDetailResponse, CourseMentor } from "@/lib/types";
@@ -162,14 +164,23 @@ export default function CourseActions({
       router.push(loginHref);
       return;
     }
+    const next = !wishlist;
     setWishPending(true);
     setError(null);
+    const toastId = notifyLoading(next ? "Adding to wishlist…" : "Removing from wishlist…");
     try {
-      if (wishlist) await api(`/wishlist/${courseId}`, { method: "DELETE" });
+      if (!next) await api(`/wishlist/${courseId}`, { method: "DELETE" });
       else await api(`/wishlist/${courseId}`, { method: "POST" });
-      setWishlist((w) => !w);
+      setWishlist(next);
+      notifySuccess(next ? "Added to your wishlist." : "Removed from your wishlist.", toastId);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(WISHLIST_CHANGED_EVENT));
+      }
+      router.refresh();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not update your wishlist.");
+      const msg = e instanceof ApiError ? e.message : "Could not update your wishlist.";
+      notifyError(msg, toastId);
+      setError(msg);
     } finally {
       setWishPending(false);
     }
@@ -467,8 +478,14 @@ export default function CourseActions({
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40 disabled:opacity-50",
           )}
         >
-          {wishlist ? <Favorite fontSize="small" className="text-brand-600" /> : <FavoriteBorder fontSize="small" />}
-          {wishlist ? "In your wishlist" : "Add to wishlist"}
+          {wishPending ? (
+            <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+          ) : wishlist ? (
+            <Favorite fontSize="small" className="text-brand-600" />
+          ) : (
+            <FavoriteBorder fontSize="small" />
+          )}
+          {wishPending ? (wishlist ? "Removing…" : "Adding…") : wishlist ? "In your wishlist" : "Add to wishlist"}
         </button>
       </div>
 

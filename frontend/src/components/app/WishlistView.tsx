@@ -4,18 +4,22 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiDelete, apiGet } from "@/lib/api";
 import type { WishlistItem } from "@/lib/app-types";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { notifyError, notifyLoading, notifySuccess } from "@/lib/notify";
 import { buttonClass } from "@/components/ui/Button";
 import IconActionButton from "@/components/ui/IconActionButton";
 import Spinner from "@/components/ui/Spinner";
 import ErrorState from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
 import CourseCard from "@/components/landing/CourseCard";
+import { ConfirmDialog } from "@/components/app/admin/admin-ui";
+
+export const WISHLIST_CHANGED_EVENT = "edu:wishlist-changed";
 
 export default function WishlistView() {
   const [items, setItems] = useState<WishlistItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<Set<string>>(new Set());
+  const [confirmTarget, setConfirmTarget] = useState<WishlistItem | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -29,24 +33,29 @@ export default function WishlistView() {
 
   useEffect(() => {
     void load();
+    const onChanged = () => void load();
+    window.addEventListener(WISHLIST_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(WISHLIST_CHANGED_EVENT, onChanged);
   }, [load]);
 
-  async function remove(item: WishlistItem) {
-    if (pending.has(item.courseId)) return;
-    if (!confirm(`Remove "${item.course.title}" from your wishlist?`)) return;
-    setPending((p) => new Set(p).add(item.courseId));
+  async function confirmRemove() {
+    if (!confirmTarget || removingId) return;
+    const item = confirmTarget;
+    setRemovingId(item.courseId);
+    const toastId = notifyLoading(`Removing "${item.course.title}"…`);
     try {
       await apiDelete(`/wishlist/${item.courseId}`);
-      await load(); // authoritative refresh — reconciles stale/deleted items
-      notifySuccess("Removed from your wishlist.");
+      setItems((prev) => (prev ? prev.filter((x) => x.courseId !== item.courseId) : prev));
+      setConfirmTarget(null);
+      notifySuccess("Removed from your wishlist.", toastId);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(WISHLIST_CHANGED_EVENT));
+      }
+      void load();
     } catch (err) {
-      notifyError(err instanceof Error ? err.message : "Could not remove this course.");
+      notifyError(err instanceof Error ? err.message : "Could not remove this course.", toastId);
     } finally {
-      setPending((p) => {
-        const n = new Set(p);
-        n.delete(item.courseId);
-        return n;
-      });
+      setRemovingId(null);
     }
   }
 
@@ -80,7 +89,7 @@ export default function WishlistView() {
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => {
           const available = item.course.status === "PUBLISHED";
-          const busy = pending.has(item.courseId);
+          const busy = removingId === item.courseId;
           return (
             <li key={item.id}>
               <CourseCard
@@ -91,7 +100,7 @@ export default function WishlistView() {
                   <IconActionButton
                     icon="delete"
                     label={busy ? "Removing" : "Remove"}
-                    onClick={() => void remove(item)}
+                    onClick={() => setConfirmTarget(item)}
                     disabled={busy}
                     aria-label={`Remove ${item.course.title} from wishlist`}
                   />
@@ -101,6 +110,18 @@ export default function WishlistView() {
           );
         })}
       </ul>
+
+      <ConfirmDialog
+        open={Boolean(confirmTarget)}
+        title="Remove from wishlist"
+        confirmLabel={removingId ? "Removing…" : "Remove"}
+        tone="danger"
+        busy={Boolean(removingId)}
+        onClose={() => setConfirmTarget(null)}
+        onConfirm={() => void confirmRemove()}
+      >
+        {confirmTarget ? `Remove "${confirmTarget.course.title}" from your wishlist?` : null}
+      </ConfirmDialog>
     </div>
   );
 }

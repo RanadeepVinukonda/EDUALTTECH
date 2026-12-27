@@ -6,6 +6,7 @@ import { ApiError } from "../../utils/ApiError.js";
 const router = Router();
 
 router.get("/", requireAuth, async (req: Request<{ courseId: string }>, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
   const items = await prisma.wishlistItem.findMany({
     where: { userId: req.user!.id },
     orderBy: { createdAt: "desc" },
