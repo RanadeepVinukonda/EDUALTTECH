@@ -180,16 +180,27 @@ export default function Hero() {
           });
           splitDynamicRef.current = splitDynamic;
 
-          tl.from(
+          tl.fromTo(
             "[data-hero-reveal]",
+            { y: 12, opacity: 0 },
             {
-              y: 16,
-              autoAlpha: 0,
-              duration: 0.54,
-              stagger: 0.07,
+              y: 0,
+              opacity: 1,
+              duration: 0.48,
+              delay: 0.16,
+              stagger: 0.06,
+              ease: "power2.out",
+              clearProps: "transform,opacity,visibility",
+              overwrite: "auto",
             },
-            0.22,
           );
+        } else {
+          gsap.set("[data-hero-reveal]", {
+            opacity: 1,
+            visibility: "visible",
+            y: 0,
+            clearProps: "transform,opacity,visibility",
+          });
         }
 
         // ── Track-Partitioned Ambient Pools (ONLY the active visible track runs) ──
@@ -895,11 +906,22 @@ export default function Hero() {
         0,
       );
 
+    if (rootRef.current) {
+      const revealEls = rootRef.current.querySelectorAll("[data-hero-reveal]");
+      gsap.killTweensOf(revealEls);
+      gsap.set(revealEls, {
+        opacity: 1,
+        visibility: "visible",
+        y: 0,
+        clearProps: "transform,opacity,visibility",
+      });
+    }
+
     if (subcopyRef.current) {
       gsap.fromTo(
         subcopyRef.current,
-        { y: 12, autoAlpha: 0 },
-        { y: 0, autoAlpha: 1, duration: 0.46, ease: "expo.out", clearProps: "transform,opacity" },
+        { y: 12, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.46, ease: "expo.out", clearProps: "transform,opacity,visibility" },
       );
     }
 
@@ -907,7 +929,7 @@ export default function Hero() {
       gsap.fromTo(
         ctaRef.current,
         { y: 5, opacity: 0.7 },
-        { y: 0, opacity: 1, duration: 0.34, ease: "power2.out", clearProps: "y,opacity" },
+        { y: 0, opacity: 1, duration: 0.34, ease: "power2.out", clearProps: "transform,opacity,visibility" },
       );
     }
   }, [mode]);
@@ -916,7 +938,7 @@ export default function Hero() {
     <section
       ref={rootRef}
       aria-labelledby="home-hero-title"
-      className="relative flex min-h-[760px] flex-col items-center justify-center overflow-hidden border-b border-ink-600/60 bg-ink-950 text-paper lg:min-h-[calc(100svh-4rem)]"
+      className="relative flex min-h-[640px] flex-col items-center justify-center overflow-hidden border-b border-ink-600/60 bg-ink-950 text-paper sm:min-h-[720px] lg:min-h-[calc(100svh-4rem)]"
     >
       {isCompact ? (
         /* Mobile & Tablet Portrait SVG Stage (viewBox 430x840; top symbols y:20..168, bottom symbols y:656..820) */
@@ -1096,9 +1118,11 @@ export default function Hero() {
               <path id="paint-river-path" data-alt-stroke d="M304,764 Q344,754 400,764" stroke="#38BDF8" strokeWidth="2.1" strokeLinecap="round" />
               <circle data-paint-sun data-alt-fill cx="382" cy="702" r="10.5" fill="#FACC15" />
               <path data-alt-stroke d="M284,774 H418" stroke="#F59E0B" strokeWidth="2.6" strokeLinecap="round" />
-              <g data-paint-brush>
-                <path d="M0,0 L7,-8 L12,-3 L3,3 Z" fill="#FB7185" />
-                <path d="M8,-6 L24,-22" stroke="#FBBF24" strokeWidth="3.4" strokeLinecap="round" />
+              <g transform="translate(338, 742)">
+                <g data-paint-brush>
+                  <path d="M0,0 L7,-8 L12,-3 L3,3 Z" fill="#FB7185" />
+                  <path d="M8,-6 L24,-22" stroke="#FBBF24" strokeWidth="3.4" strokeLinecap="round" />
+                </g>
               </g>
             </g>
           </g>
@@ -1418,9 +1442,11 @@ export default function Hero() {
               <path id="paint-river-path" data-alt-stroke d="M1200,648 Q1254,636 1332,648" stroke="#38BDF8" strokeWidth="2.4" strokeLinecap="round" />
               <circle data-paint-sun data-alt-fill cx="1306" cy="564" r="14" fill="#FACC15" />
               <path data-alt-stroke d="M1176,662 H1356" stroke="#F59E0B" strokeWidth="3" strokeLinecap="round" />
-              <g data-paint-brush>
-                <path d="M0,0 L8,-10 L14,-4 L4,4 Z" fill="#FB7185" />
-                <path d="M10,-8 L30,-28" stroke="#FBBF24" strokeWidth="4" strokeLinecap="round" />
+              <g transform="translate(1248, 616)">
+                <g data-paint-brush>
+                  <path d="M0,0 L8,-10 L14,-4 L4,4 Z" fill="#FB7185" />
+                  <path d="M10,-8 L30,-28" stroke="#FBBF24" strokeWidth="4" strokeLinecap="round" />
+                </g>
               </g>
             </g>
           </g>
@@ -1437,7 +1463,7 @@ export default function Hero() {
       {/* Simple Centered Text Stage — Responsive top/bottom breathing room on mobile & wide safe perimeter on desktop */}
       <div
         ref={contentRef}
-        className="relative z-10 mx-auto flex w-full max-w-xl flex-col items-center justify-center px-5 py-44 text-center sm:px-6 sm:py-52 lg:py-8"
+        className="relative z-10 mx-auto flex w-full max-w-xl flex-col items-center justify-center px-5 py-32 text-center sm:px-6 sm:py-40 lg:py-8"
       >
         <h1
           id="home-hero-title"
@@ -1462,7 +1488,7 @@ export default function Hero() {
 
         <div
           data-hero-reveal
-          className="mt-6 flex flex-wrap items-center justify-center gap-5"
+          className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3"
         >
           <Link
             ref={ctaRef}

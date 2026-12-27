@@ -96,8 +96,11 @@ export default function HoldToVoteSection({
   const [pollData, setPollData] = useState<ActivePollResponse | null>(initialData ?? null);
   const [holdingId, setHoldingId] = useState<string | null>(null);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
-  const [authNeededOptionId, setAuthNeededOptionId] = useState<string | null>(null);
   const [defaultVoteId, setDefaultVoteId] = useState<string | null>(null);
+
+  const pendingHoldRef = useRef<{
+    cleanup: () => void;
+  } | null>(null);
 
   const activeHoldRef = useRef<{
     optionId: string;
@@ -110,9 +113,10 @@ export default function HoldToVoteSection({
 
   const hasLivePoll = Boolean(pollData?.poll && pollData.poll.options.length > 0);
   const poll = hasLivePoll ? pollData!.poll! : DEFAULT_POLL;
-  const userVotedOptionId = hasLivePoll
-    ? (pollData?.userVoteOptionId ?? pollData?.userVotedOptionId ?? pollData?.userVotes?.[0] ?? null)
-    : defaultVoteId;
+  const userVotedOptionId =
+    user && hasLivePoll
+      ? (pollData?.userVoteOptionId ?? pollData?.userVotedOptionId ?? pollData?.userVotes?.[0] ?? null)
+      : defaultVoteId;
 
   const fetchActivePoll = useCallback(async () => {
     try {
@@ -140,7 +144,8 @@ export default function HoldToVoteSection({
   const normalizedOptions: NormalizedOption[] = useMemo(() => {
     const raw = poll.options.map((opt) => {
       const base = opt.votes ?? opt.voteCount ?? 0;
-      const previewBump = !hasLivePoll && defaultVoteId === opt.id ? 8 : 0;
+      const previewBump =
+        defaultVoteId === opt.id ? (!hasLivePoll ? 8 : !user ? 1 : 0) : 0;
       return { ...opt, safeVotes: base + previewBump };
     });
     const total = raw.reduce((sum, o) => sum + o.safeVotes, 0);
@@ -149,7 +154,7 @@ export default function HoldToVoteSection({
       pct: total > 0 ? Math.round((opt.safeVotes / total) * 100) : 0,
     }));
     return resultsHidden ? enriched : enriched.sort((a, b) => b.safeVotes - a.safeVotes);
-  }, [defaultVoteId, hasLivePoll, poll, resultsHidden]);
+  }, [defaultVoteId, hasLivePoll, poll, resultsHidden, user]);
 
   const totalVotes = useMemo(
     () => normalizedOptions.reduce((sum, o) => sum + o.safeVotes, 0),
@@ -190,21 +195,15 @@ export default function HoldToVoteSection({
         );
       }
 
-      if (!hasLivePoll) {
+      if (!hasLivePoll || !user) {
         captureFlip();
         setDefaultVoteId(optionId);
-        return;
-      }
-
-      if (!user) {
-        setAuthNeededOptionId(optionId);
         return;
       }
 
       if (userVotedOptionId === optionId || voteLocked || submittingId) return;
 
       setSubmittingId(optionId);
-      setAuthNeededOptionId(null);
 
       const prevData = pollData;
       captureFlip();
@@ -434,7 +433,15 @@ export default function HoldToVoteSection({
     [],
   );
 
+  const clearPendingHold = useCallback(() => {
+    const pending = pendingHoldRef.current;
+    if (!pending) return;
+    pendingHoldRef.current = null;
+    pending.cleanup();
+  }, []);
+
   const cancelHold = useCallback(() => {
+    clearPendingHold();
     const active = activeHoldRef.current;
     if (!active) return;
     activeHoldRef.current = null;
@@ -442,10 +449,11 @@ export default function HoldToVoteSection({
     active.tl?.kill();
     setHoldingId(null);
     restoreDeckLayout(active.restingHeights);
-  }, [restoreDeckLayout]);
+  }, [clearPendingHold, restoreDeckLayout]);
 
   useEffect(() => {
     return () => {
+      clearPendingHold();
       const active = activeHoldRef.current;
       if (active) {
         active.cleanupWindow();
@@ -453,7 +461,7 @@ export default function HoldToVoteSection({
         activeHoldRef.current = null;
       }
     };
-  }, []);
+  }, [clearPendingHold]);
 
   const startHold = (optionId: string, clientX: number, clientY: number) => {
     if (submittingId || voteLocked || userVotedOptionId === optionId) return;
@@ -511,9 +519,11 @@ export default function HoldToVoteSection({
     const onWindowRelease = () => cancelHold();
     window.addEventListener("pointerup", onWindowRelease);
     window.addEventListener("pointercancel", onWindowRelease);
+    window.addEventListener("scroll", onWindowRelease, { passive: true });
     const cleanupWindow = () => {
       window.removeEventListener("pointerup", onWindowRelease);
       window.removeEventListener("pointercancel", onWindowRelease);
+      window.removeEventListener("scroll", onWindowRelease);
     };
 
     const tl = gsap.timeline({
@@ -535,15 +545,9 @@ export default function HoldToVoteSection({
             { opacity: 0, scaleX: 1, duration: 0.62, ease: "expo.out" },
           );
         }
-        if (hasLivePoll && !user) {
-          restoreDeckLayout(restingHeights, () => {
-            void commitVote(optionId);
-          });
-        } else {
-          settleAfterVote(optionId, () => {
-            void commitVote(optionId);
-          });
-        }
+        settleAfterVote(optionId, () => {
+          void commitVote(optionId);
+        });
       },
     });
 
@@ -624,10 +628,53 @@ export default function HoldToVoteSection({
     };
   };
 
+  const scheduleHold = (optionId: string, clientX: number, clientY: number, pointerType: string) => {
+    if (submittingId || voteLocked || userVotedOptionId === optionId) return;
+    clearPendingHold();
+
+    // Give touch scrolling a brief movement/scroll grace window before locking row heights
+    const delayMs = pointerType === "mouse" ? 35 : 150;
+    const onMove = (ev: PointerEvent) => {
+      if (Math.hypot(ev.clientX - clientX, ev.clientY - clientY) > 6) {
+        clearPendingHold();
+      }
+    };
+    const onTouchMove = (ev: TouchEvent) => {
+      const touch = ev.touches[0];
+      if (!touch) return;
+      if (Math.hypot(touch.clientX - clientX, touch.clientY - clientY) > 6) {
+        clearPendingHold();
+      }
+    };
+    const onScrollOrUp = () => clearPendingHold();
+
+    const timer = window.setTimeout(() => {
+      clearPendingHold();
+      startHold(optionId, clientX, clientY);
+    }, delayMs);
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("scroll", onScrollOrUp, { passive: true });
+    window.addEventListener("pointerup", onScrollOrUp, { passive: true });
+    window.addEventListener("pointercancel", onScrollOrUp, { passive: true });
+
+    pendingHoldRef.current = {
+      cleanup: () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("touchmove", onTouchMove);
+        window.removeEventListener("scroll", onScrollOrUp);
+        window.removeEventListener("pointerup", onScrollOrUp);
+        window.removeEventListener("pointercancel", onScrollOrUp);
+      },
+    };
+  };
+
   const handlePointerMove = (clientX: number, clientY: number) => {
     const active = activeHoldRef.current;
     if (!active) return;
-    if (Math.abs(clientX - active.startX) > 14 || Math.abs(clientY - active.startY) > 14) {
+    if (Math.abs(clientX - active.startX) > 7 || Math.abs(clientY - active.startY) > 7) {
       cancelHold();
     }
   };
@@ -751,14 +798,25 @@ export default function HoldToVoteSection({
                   ? "Hold any track to vote or switch"
                   : "Single locked ballot"}
             </span>
-            <span className="text-muted">·</span>
-            <Link
-              href={user ? "/dashboard/community" : "/login?next=%2Fdashboard%2Fcommunity"}
-              className="inline-flex items-center gap-1 font-semibold text-brand-700 underline decoration-brand-300 underline-offset-4 transition-colors hover:text-brand-800"
-            >
-              <span>{user ? "Pitch a skill in Community" : "Sign in to vote or pitch"}</span>
-              <ArrowForward fontSize="inherit" aria-hidden />
-            </Link>
+            {user ? (
+              <>
+                <span className="text-muted">·</span>
+                <Link
+                  href="/dashboard/community"
+                  className="inline-flex items-center gap-1 font-semibold text-brand-700 underline decoration-brand-300 underline-offset-4 transition-colors hover:text-brand-800"
+                >
+                  <span>Pitch a skill in Community</span>
+                  <ArrowForward fontSize="inherit" aria-hidden />
+                </Link>
+              </>
+            ) : (
+              <>
+                <span className="text-muted">·</span>
+                <span className="font-medium text-ink-2">
+                  Hold to test-vote interactively
+                </span>
+              </>
+            )}
             {user?.role === "ADMIN" && (
               <>
                 <span className="text-muted">·</span>
@@ -782,7 +840,7 @@ export default function HoldToVoteSection({
 
           <div
             ref={listRef}
-            className="divide-y divide-paper/15 overflow-hidden rounded-lg border border-rule bg-ink-950"
+            className="touch-pan-y select-none divide-y divide-paper/15 overflow-hidden rounded-lg border border-rule bg-ink-950"
             role="list"
             aria-label="Course proposals"
           >
@@ -790,7 +848,6 @@ export default function HoldToVoteSection({
               const isUserVote = userVotedOptionId === opt.id;
               const isHolding = holdingId === opt.id;
               const isSubmitting = submittingId === opt.id;
-              const showAuthPrompt = hasLivePoll && authNeededOptionId === opt.id && !user;
               const disabledByLock = voteLocked && !isUserVote;
 
               return (
@@ -799,9 +856,10 @@ export default function HoldToVoteSection({
                   role="listitem"
                   data-hold-row={opt.id}
                   data-flip-id={opt.id}
+                  style={{ WebkitTouchCallout: "none" }}
                   onPointerDown={(e) => {
                     if (e.button !== 0 && e.pointerType === "mouse") return;
-                    startHold(opt.id, e.clientX, e.clientY);
+                    scheduleHold(opt.id, e.clientX, e.clientY, e.pointerType);
                   }}
                   onPointerMove={(e) => handlePointerMove(e.clientX, e.clientY)}
                   onPointerUp={cancelHold}
@@ -954,23 +1012,6 @@ export default function HoldToVoteSection({
                       </div>
                     )}
                   </div>
-
-                  {/* Contextual Sign-In Prompt When Signed-Out Visitor Completes Hold */}
-                  {showAuthPrompt && (
-                    <div className="relative z-10 mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-paper/15 pt-3 text-xs">
-                      <span className="text-paper/85">
-                        Sign in to record your vote onto the live Admin ballot.
-                      </span>
-                      <Link
-                        href={`/login?next=${encodeURIComponent("/#course-polling")}`}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 font-semibold text-brand-300 underline decoration-brand-400/70 underline-offset-4 hover:text-paper"
-                      >
-                        <span>Sign in &amp; vote</span>
-                        <ArrowForward sx={{ fontSize: 13 }} aria-hidden />
-                      </Link>
-                    </div>
-                  )}
                 </div>
               );
             })}
