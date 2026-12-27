@@ -152,7 +152,7 @@ export default function NavigationNotifications({
           id="workspace-notifications"
           role="dialog"
           aria-labelledby="workspace-notifications-title"
-          className="absolute right-0 z-50 mt-2 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-rule bg-paper shadow-elev3"
+          className="fixed inset-x-3 top-[4.25rem] z-50 overflow-hidden rounded-xl border border-rule bg-paper shadow-elev3 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
         >
           <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
             <h2 id="workspace-notifications-title" className="flex items-center gap-2 text-sm font-semibold text-ink">

@@ -30,7 +30,10 @@ export default function CourseTabs({ slug }: { slug: string }) {
   }
 
   return (
-    <nav aria-label="Course sections" className="sticky top-14 z-30 flex gap-1 overflow-x-auto border-b border-rule bg-paper/95 backdrop-blur">
+    <nav
+      aria-label="Course sections"
+      className="sticky top-16 z-30 grid grid-cols-4 overflow-x-auto border-b border-rule bg-paper/95 backdrop-blur [scrollbar-width:none] sm:flex sm:gap-1 [&::-webkit-scrollbar]:hidden"
+    >
       {TABS.map((t) => {
         const active = isActive(t);
         return (
@@ -39,7 +42,7 @@ export default function CourseTabs({ slug }: { slug: string }) {
             href={`${base}${t.segment}`}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-4 py-2 text-sm font-semibold transition",
+              "-mb-px flex min-h-11 min-w-0 items-center justify-center truncate border-b-2 px-2 py-2.5 text-xs font-semibold transition sm:shrink-0 sm:px-4 sm:text-sm",
               active ? "border-accent text-accent" : "border-transparent text-muted hover:text-ink",
             )}
           >

@@ -308,7 +308,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               {menuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-lg border border-rule bg-paper py-1.5 shadow-elev3"
+                  className="absolute right-0 z-50 mt-2 w-60 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-rule bg-paper py-1.5 shadow-elev3"
                 >
                   <div className="border-b border-rule px-4 pb-3 pt-2">
                     <div className="flex items-center justify-between gap-2">

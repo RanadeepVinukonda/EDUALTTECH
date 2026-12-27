@@ -8,7 +8,7 @@ import CheckCircle from "@mui/icons-material/CheckCircle";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import Insights from "@mui/icons-material/Insights";
-import Lock from "@mui/icons-material/Lock";
+import Schedule from "@mui/icons-material/Schedule";
 import { useCourseRoadmap } from "./useCourseRoadmap";
 import Skeleton from "@/components/ui/Skeleton";
 import ErrorState from "@/components/ui/ErrorState";
@@ -148,14 +148,14 @@ export default function RoadmapView({ slug }: { slug: string }) {
             const complete = chapterTotal > 0 && chapterDone === chapterTotal;
             const isLast = index === roadmap.chapters.length - 1;
             return (
-              <li key={chapter.id} className="relative pl-14">
+              <li key={chapter.id} className="relative pl-10 sm:pl-14">
                 {!isLast && (
-                  <span aria-hidden className="absolute left-[19px] top-11 h-[calc(100%+0.75rem)] w-px bg-rule" />
+                  <span aria-hidden className="absolute left-[15px] top-10 h-[calc(100%+0.75rem)] w-px bg-rule sm:left-[19px] sm:top-11" />
                 )}
                 <span
                   aria-hidden
                   className={cn(
-                    "absolute left-0 top-2.5 grid h-10 w-10 place-items-center rounded-full border-[3px] border-paper font-display text-sm font-semibold",
+                    "absolute left-0 top-2.5 grid h-8 w-8 place-items-center rounded-full border-[3px] border-paper font-display text-xs font-semibold sm:h-10 sm:w-10 sm:text-sm",
                     complete ? "bg-accent text-accent-ink" : "bg-ink text-paper",
                   )}
                 >
@@ -192,12 +192,20 @@ export default function RoadmapView({ slug }: { slug: string }) {
                           const done = completed.has(lesson.id);
                           const playable = lesson.isPublished;
                           const num = `${index + 1}.${li + 1}`;
+                          const typeLabel = TYPE_LABEL[lesson.type] ?? lesson.type;
                           const row = (
                             <>
                               <LessonDot done={done} />
-                              <span className="w-8 shrink-0 font-mono text-[11px] text-muted">{num}</span>
-                              <span className="min-w-0 flex-1 truncate text-[15px] text-ink-2">{lesson.title}</span>
-                              <span className="shrink-0 text-[11px] text-muted">{TYPE_LABEL[lesson.type] ?? lesson.type}</span>
+                              <div className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-medium text-ink sm:text-[15px]">{lesson.title}</span>
+                                <span className="mt-0.5 flex items-center gap-2 font-mono text-[11px] text-muted sm:hidden">
+                                  <span>{num}</span>
+                                  <span aria-hidden>·</span>
+                                  <span>{typeLabel}</span>
+                                </span>
+                              </div>
+                              <span className="hidden w-8 shrink-0 font-mono text-[11px] text-muted sm:inline">{num}</span>
+                              <span className="hidden shrink-0 text-[11px] text-muted sm:inline">{typeLabel}</span>
                               <ArrowForward fontSize="inherit" aria-hidden className="shrink-0 text-accent" />
                             </>
                           );
@@ -206,16 +214,16 @@ export default function RoadmapView({ slug }: { slug: string }) {
                               {playable ? (
                                 <Link
                                   href={lessonHref(lesson.id)}
-                                  className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 transition hover:bg-paper-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40"
+                                  className="flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2.5 transition hover:bg-paper-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40 sm:gap-3 sm:px-3"
                                 >
                                   {row}
                                   <span className="sr-only">{done ? "completed" : "not completed"}</span>
                                 </Link>
                               ) : (
-                                <div className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 opacity-70">
+                                <div className="flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2.5 opacity-80 sm:gap-3 sm:px-3">
                                   {row}
-                                  <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-[10px] font-semibold text-ink-2">
-                                    <Lock fontSize="inherit" aria-hidden /> Locked
+                                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-paper-2 px-2 py-0.5 text-[10px] font-semibold text-ink-2">
+                                    <Schedule fontSize="inherit" aria-hidden /> Upcoming
                                   </span>
                                 </div>
                               )}

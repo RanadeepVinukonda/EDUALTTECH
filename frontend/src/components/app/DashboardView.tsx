@@ -297,7 +297,7 @@ export default function DashboardView() {
           <div
             role="tablist"
             aria-label="Dashboard mode"
-            className="inline-flex shrink-0 rounded-2xl border border-rule bg-paper-2 p-1.5"
+            className="grid w-full grid-cols-2 rounded-2xl border border-rule bg-paper-2 p-1 sm:inline-flex sm:w-auto sm:shrink-0 sm:p-1.5"
           >
             <button
               type="button"
@@ -305,11 +305,11 @@ export default function DashboardView() {
               aria-selected={roleMode === "seeker"}
               onClick={() => setRoleMode("seeker")}
               className={cn(
-                "cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition",
+                "cursor-pointer truncate rounded-xl px-3 py-2 text-xs font-semibold transition sm:px-4 sm:text-sm",
                 roleMode === "seeker" ? "bg-brand-700 text-white shadow-xs" : "text-ink-2 hover:text-ink",
               )}
             >
-              Seeker Dashboard ({enrolledCount})
+              Seeker ({enrolledCount})
             </button>
             <button
               type="button"
@@ -317,11 +317,11 @@ export default function DashboardView() {
               aria-selected={roleMode === "mentor"}
               onClick={() => setRoleMode("mentor")}
               className={cn(
-                "cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition",
+                "cursor-pointer truncate rounded-xl px-3 py-2 text-xs font-semibold transition sm:px-4 sm:text-sm",
                 roleMode === "mentor" ? "bg-ink-900 text-white shadow-xs" : "text-ink-2 hover:text-ink",
               )}
             >
-              Mentor Dashboard ({data.mentoring.length})
+              Mentor ({data.mentoring.length})
             </button>
           </div>
         </div>

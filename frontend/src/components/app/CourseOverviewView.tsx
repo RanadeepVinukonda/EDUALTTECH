@@ -206,10 +206,10 @@ export default function CourseOverviewView({ slug }: { slug: string }) {
         />
       </div>
 
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-rule px-4 py-5 sm:px-6">
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-xl font-semibold text-ink">{course.title}</h1>
-          <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
+      <header className="flex flex-col gap-3.5 border-b border-rule px-4 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="break-words font-display text-xl font-semibold text-ink sm:text-2xl">{course.title}</h1>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <span>{course.category}</span>
             <span>{course.enrolledCount} learners</span>
             {isLearner && (
@@ -221,22 +221,22 @@ export default function CourseOverviewView({ slug }: { slug: string }) {
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-rule/60 pt-2.5 lg:shrink-0 lg:border-t-0 lg:pt-0">
           {isLearner && (
             <span className="text-sm font-semibold text-accent" aria-live="polite">
               {progress}% complete
             </span>
           )}
           {isLearner && assignedMentor && (
-            <a href="#course-messages" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
+            <a href="#course-messages" className="inline-flex min-h-10 items-center text-sm font-semibold text-accent hover:underline">
               Message mentor
             </a>
           )}
-          {!isLearner && <span className="text-sm text-muted">Mentor and staff view, read only</span>}
-          <Link href={`/dashboard/courses/${course.slug}/roadmap`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
+          {!isLearner && <span className="text-sm text-muted">Mentor &amp; staff view</span>}
+          <Link href={`/dashboard/courses/${course.slug}/roadmap`} className="inline-flex min-h-10 items-center text-sm font-semibold text-accent hover:underline">
             Full roadmap
           </Link>
-          <Link href={`/courses/${course.slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
+          <Link href={`/courses/${course.slug}`} className="inline-flex min-h-10 items-center text-sm font-semibold text-accent hover:underline">
             Course page
           </Link>
         </div>
@@ -277,8 +277,12 @@ export default function CourseOverviewView({ slug }: { slug: string }) {
 
               <div className="px-4 pb-6 sm:px-6">
                 {!selected.isPublished && !access.isStaff ? (
-                  <div className="border border-dashed border-rule bg-paper-2 p-4 text-sm text-muted">
-                    This lesson is not available yet. Your mentor will make it available when its video or live class is ready.
+                  <div className="rounded-lg border border-dashed border-rule bg-paper-2 p-4 text-sm text-muted">
+                    {selected.type === "READING"
+                      ? "Reading notes for this topic are being prepared by your mentor or course team."
+                      : selected.type === "PROJECT"
+                        ? "Project instructions for this module are being prepared by your mentor."
+                        : "This video lesson is being prepared and will open once uploaded by your mentor."}
                   </div>
                 ) : selected.type === "VIDEO" ? (
                   <div className="flex min-h-[220px] flex-col items-center justify-center gap-4 rounded-xl border border-slate-200 bg-slate-900 px-6 py-10 text-center">
@@ -411,8 +415,8 @@ export default function CourseOverviewView({ slug }: { slug: string }) {
                                 return (
                                   <li key={lesson.id}>
                                     <div className="flex min-h-11 items-center gap-2 px-4 py-2 pl-9 text-sm text-muted">
-                                      <span className="truncate">{lesson.title}</span>
-                                      <span className="ml-auto shrink-0 text-[11px]">Locked</span>
+                                      <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
+                                      <span className="ml-auto shrink-0 rounded bg-paper-2 px-1.5 py-0.5 text-[11px] font-medium">Upcoming</span>
                                     </div>
                                   </li>
                                 );

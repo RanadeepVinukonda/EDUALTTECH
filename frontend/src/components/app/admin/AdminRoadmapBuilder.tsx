@@ -347,6 +347,8 @@ function LessonCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(lesson.title);
+  const [textContent, setTextContent] = useState(lesson.textContent ?? "");
+  const [contentUrl, setContentUrl] = useState(lesson.contentUrl ?? "");
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -367,14 +369,29 @@ function LessonCard({
     void run(() => apiPost(`/courses/topics/${topicId}/lessons/reorder`, { orderedIds: next }));
   }
 
-  async function save() {
+  async function save(publishNow?: boolean) {
     if (title.trim().length < 2) return;
-    await run(() => apiPatch(`/courses/lessons/${lesson.id}`, { title: title.trim() })).then(() => setEditing(false));
+    const trimmedText = textContent.trim();
+    const trimmedUrl = contentUrl.trim();
+    await run(() =>
+      apiPatch(`/courses/lessons/${lesson.id}`, {
+        title: title.trim(),
+        textContent: trimmedText || null,
+        contentUrl: trimmedUrl || null,
+        ...(publishNow !== undefined ? { isPublished: publishNow } : {}),
+      }),
+    ).then(() => setEditing(false));
+  }
+
+  async function togglePublish() {
+    await run(() => apiPatch(`/courses/lessons/${lesson.id}`, { isPublished: !lesson.isPublished }));
   }
 
   async function toggleType() {
     await run(() => apiPatch(`/courses/lessons/${lesson.id}`, { type: NEXT_TYPE[lesson.type] }));
   }
+
+  const hasContent = Boolean(lesson.hasVideo || lesson.contentUrl || (lesson.textContent ?? "").trim());
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -384,13 +401,52 @@ function LessonCard({
             e.preventDefault();
             void save();
           }}
-          className="flex flex-wrap items-end gap-2"
+          className="space-y-2.5"
         >
-          <div className="min-w-[200px] flex-1">
-            <Input aria-label="Lesson title" value={title} icon={<Title fontSize="small" />} onChange={(e) => setTitle(e.target.value)} maxLength={160} required />
+          <Input aria-label="Lesson title" value={title} icon={<Title fontSize="small" />} onChange={(e) => setTitle(e.target.value)} maxLength={160} required />
+          <textarea
+            aria-label="Lesson reading content"
+            rows={3}
+            value={textContent}
+            onChange={(e) => setTextContent(e.target.value)}
+            placeholder="Reading notes / markdown content (required to publish reading lessons)"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
+          />
+          <Input
+            aria-label="Video or live link"
+            type="url"
+            value={contentUrl}
+            onChange={(e) => setContentUrl(e.target.value)}
+            placeholder="Optional video or external link (https://...)"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" loading={busy} disabled={title.trim().length < 2}>Save</Button>
+            {!lesson.isPublished && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={busy}
+                disabled={title.trim().length < 2 || (!lesson.hasVideo && !contentUrl.trim() && !textContent.trim())}
+                onClick={() => void save(true)}
+              >
+                Save &amp; unlock
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setEditing(false);
+                setTitle(lesson.title);
+                setTextContent(lesson.textContent ?? "");
+                setContentUrl(lesson.contentUrl ?? "");
+              }}
+            >
+              Cancel
+            </Button>
           </div>
-          <Button type="submit" size="sm" loading={busy} disabled={title.trim().length < 2}>Save</Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => { setEditing(false); setTitle(lesson.title); }}>Cancel</Button>
         </form>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -413,6 +469,15 @@ function LessonCard({
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy || (!lesson.isPublished && !hasContent)}
+              title={!lesson.isPublished && !hasContent ? "Edit to add reading notes or a video link first" : undefined}
+              onClick={() => void togglePublish()}
+            >
+              {lesson.isPublished ? "Lock" : "Unlock"}
+            </Button>
             <Button variant="ghost" size="sm" disabled={busy || index === 0} onClick={() => reorder(-1)} aria-label={`Move ${lesson.title} up`}>↑</Button>
             <Button variant="ghost" size="sm" disabled={busy || index === count - 1} onClick={() => reorder(1)} aria-label={`Move ${lesson.title} down`}>↓</Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(true)}>Edit</Button>
@@ -510,19 +575,27 @@ function AddTopicForm({ chapterId, onChanged }: { chapterId: string; onChanged: 
 function AddLessonForm({ topicId, onChanged }: { topicId: string; onChanged: () => void }) {
   const [title, setTitle] = useState("");
   const [type, setType] = useState<LessonType>("READING");
+  const [textContent, setTextContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || title.trim().length < 2) return;
+    const notes = textContent.trim();
     setBusy(true);
     setError(null);
     try {
-      await apiPost(`/courses/topics/${topicId}/lessons`, { title: title.trim(), type, isPublished: false });
+      await apiPost(`/courses/topics/${topicId}/lessons`, {
+        title: title.trim(),
+        type,
+        ...(notes ? { textContent: notes } : {}),
+        isPublished: Boolean(notes),
+      });
       setTitle("");
+      setTextContent("");
       setType("READING");
-      notifySuccess("Lesson added");
+      notifySuccess(notes ? "Lesson added & unlocked" : "Lesson outline added (draft)");
       onChanged();
     } catch (err) {
       setError(rmError(err, "Could not add the lesson."));
@@ -535,17 +608,27 @@ function AddLessonForm({ topicId, onChanged }: { topicId: string; onChanged: () 
     <details className="rounded-lg border border-dashed border-slate-300 bg-white p-3">
       <summary className="cursor-pointer text-sm font-semibold text-brand-700">Add item</summary>
       <p className="mt-2 text-xs text-slate-500">
-        Pick video, reading or project, then add the title. Content is filled in from the teaching workspace.
+        Add notes below to unlock this item immediately for enrolled learners, or leave blank to draft for the mentor.
       </p>
-      <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2" noValidate>
-        <div className="min-w-[200px] flex-1">
-          <Input aria-label="New lesson title" value={title} icon={<Title fontSize="small" />} onChange={(e) => setTitle(e.target.value)} maxLength={160} placeholder="Lesson title" required />
+      <form onSubmit={submit} className="mt-3 space-y-2.5" noValidate>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-[200px] flex-1">
+            <Input aria-label="New lesson title" value={title} icon={<Title fontSize="small" />} onChange={(e) => setTitle(e.target.value)} maxLength={160} placeholder="Lesson title" required />
+          </div>
+          <Select value={type} onChange={(e) => setType(e.target.value as LessonType)} aria-label="Item type" className="w-full sm:w-36">
+            <option value="READING">Reading</option>
+            <option value="VIDEO">Video</option>
+            <option value="PROJECT">Project</option>
+          </Select>
         </div>
-        <Select value={type} onChange={(e) => setType(e.target.value as LessonType)} aria-label="Item type" className="w-36">
-          <option value="READING">Reading</option>
-          <option value="VIDEO">Video</option>
-          <option value="PROJECT">Project</option>
-        </Select>
+        <textarea
+          aria-label="Lesson notes"
+          rows={2}
+          value={textContent}
+          onChange={(e) => setTextContent(e.target.value)}
+          placeholder="Optional reading notes / lesson summary (auto-unlocks on save)"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
+        />
         <Button type="submit" size="sm" loading={busy} disabled={title.trim().length < 2}>Add item</Button>
         {error && <p role="alert" className="w-full text-sm text-red-700">{error}</p>}
       </form>

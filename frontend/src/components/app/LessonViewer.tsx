@@ -125,9 +125,13 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
           Back to roadmap
         </Link>
         <div className="grid place-items-center border-y border-rule bg-paper-2 px-5 py-12 text-center sm:px-10">
-          <h1 className="mt-3 font-display text-xl font-semibold text-ink-900">This lesson is locked</h1>
+          <h1 className="mt-3 font-display text-xl font-semibold text-ink-900">Lesson notes coming soon</h1>
           <p className="mt-1 max-w-md text-sm text-slate-500">
-            Your mentor will make each lesson available when its video or live class is ready. Check back soon.
+            {lesson.type === "READING"
+              ? "Reading notes for this topic are being prepared by your mentor or course team."
+              : lesson.type === "PROJECT"
+                ? "Project instructions for this module are being prepared by your mentor."
+                : "Your mentor will unlock this video lesson once the class or recording is ready."}
           </p>
           <Link href={`/dashboard/courses/${slug}/roadmap`} className={buttonClass("secondary", "sm", "mt-4")}>
             Back to roadmap
