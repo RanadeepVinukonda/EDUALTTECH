@@ -9,6 +9,7 @@ import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import Button from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/app/admin/admin-ui";
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -29,6 +30,7 @@ export default function ResumeUploader({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -99,7 +101,7 @@ export default function ResumeUploader({
   }
 
   async function removeResume() {
-    if (!window.confirm("Are you sure you want to remove your resume?")) return;
+    setConfirmRemove(false);
     setBusy(true);
     try {
       await apiDelete<{ ok: true }>("/auth/resume");
@@ -166,7 +168,7 @@ export default function ResumeUploader({
             </button>
             <button
               type="button"
-              onClick={removeResume}
+              onClick={() => setConfirmRemove(true)}
               disabled={busy}
               aria-label="Remove resume"
               title="Remove resume"
@@ -198,6 +200,18 @@ export default function ResumeUploader({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmRemove}
+        title="Remove resume"
+        confirmLabel={busy ? "Removing…" : "Remove"}
+        tone="danger"
+        busy={busy}
+        onClose={() => !busy && setConfirmRemove(false)}
+        onConfirm={() => void removeResume()}
+      >
+        Remove your uploaded resume from your profile?
+      </ConfirmDialog>
     </div>
   );
 }

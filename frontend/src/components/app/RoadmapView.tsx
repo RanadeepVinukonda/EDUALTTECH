@@ -17,7 +17,7 @@ import AccessDenied from "@/components/ui/AccessDenied";
 import { buttonClass } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 
-const TYPE_LABEL: Record<string, string> = { VIDEO: "Video", READING: "Reading" };
+const TYPE_LABEL: Record<string, string> = { VIDEO: "Video", READING: "Reading", PROJECT: "Project" };
 
 function RoadmapSkeleton() {
   return (
@@ -85,12 +85,14 @@ export default function RoadmapView({ slug }: { slug: string }) {
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{detail.course.description}</p>
           )}
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-2">
-            <span>Category: {detail.course.category}</span>
+            <span>{detail.course.category}</span>
             <span className="inline-flex items-center gap-1.5">
-              <Subject fontSize="small" aria-hidden /> {roadmap.chapters.length} chapters
+              <Subject fontSize="small" aria-hidden /> {roadmap.chapters.length}{" "}
+              {roadmap.chapters.length === 1 ? "chapter" : "chapters"}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <PlayCircle fontSize="small" aria-hidden /> {totalLessons} lessons
+              <PlayCircle fontSize="small" aria-hidden /> {totalLessons}{" "}
+              {totalLessons === 1 ? "lesson" : "lessons"}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle fontSize="small" aria-hidden /> {doneCount} completed
@@ -118,8 +120,7 @@ export default function RoadmapView({ slug }: { slug: string }) {
             <Insights aria-hidden />
           </span>
           <div>
-            <h2 className="font-display text-xl font-semibold text-ink">Your roadmap</h2>
-            <p className="text-sm text-muted">Complete each chapter in order. One step at a time.</p>
+            <h2 className="font-display text-xl font-semibold text-ink">Roadmap</h2>
           </div>
         </div>
         <div className="w-full sm:w-56">
@@ -250,29 +251,24 @@ export default function RoadmapView({ slug }: { slug: string }) {
       )}
 
       {/* Bottom CTA */}
-      <section className="flex flex-col gap-4 border-y border-rule bg-paper-2 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="font-display font-semibold text-ink">
-            {allDone ? "Course completed. Excellent work!" : "Keep building your skills."}
-          </p>
-          <p className="mt-0.5 text-sm text-muted">
-            {allDone
-              ? "You’ve completed every lesson in this roadmap."
-              : nextLesson
-                ? `Next up: ${nextLesson.title}`
-                : "Continue your learning journey."}
-          </p>
-        </div>
-        {nextLesson ? (
-          <Link href={lessonHref(nextLesson.id)} className={buttonClass("primary", "md", "w-full shrink-0 sm:w-auto")}>
-            Continue learning <ArrowForward fontSize="small" aria-hidden />
-          </Link>
-        ) : (
-          <Link href={`/courses/${courseSlug}`} className={buttonClass("secondary", "md", "w-full shrink-0 sm:w-auto")}>
-            View course details
-          </Link>
-        )}
-      </section>
+      {(nextLesson || allDone) && (
+        <section className="flex flex-col gap-4 border-y border-rule bg-paper-2 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-display font-semibold text-ink">
+              {allDone ? "All lessons completed" : `Next up: ${nextLesson?.title ?? ""}`}
+            </p>
+          </div>
+          {nextLesson ? (
+            <Link href={lessonHref(nextLesson.id)} className={buttonClass("primary", "md", "w-full shrink-0 sm:w-auto")}>
+              Continue learning <ArrowForward fontSize="small" aria-hidden />
+            </Link>
+          ) : (
+            <Link href={`/courses/${courseSlug}`} className={buttonClass("secondary", "md", "w-full shrink-0 sm:w-auto")}>
+              View course page
+            </Link>
+          )}
+        </section>
+      )}
     </div>
   );
 }

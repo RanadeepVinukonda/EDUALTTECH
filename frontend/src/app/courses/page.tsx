@@ -2,9 +2,6 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ChevronRight from "@mui/icons-material/ChevronRight";
-import ArrowForward from "@mui/icons-material/ArrowForward";
-import CheckCircle from "@mui/icons-material/CheckCircle";
-import WorkspacePremium from "@mui/icons-material/WorkspacePremium";
 import CourseBrowser from "@/components/courses/CourseBrowser";
 import CatalogDotBackdrop from "@/components/ui/CatalogDotBackdrop";
 import { publicFetch } from "@/lib/server-api";
@@ -32,12 +29,6 @@ export const metadata: Metadata = buildPageMetadata({
     "verified certificate courses",
   ]),
 });
-
-const PASS_PERKS = [
-  "Mentor-guided practical roadmaps",
-  "Project feedback & live doubt sessions",
-  "Verified completion certificates",
-];
 
 interface CourseListResponse {
   items: CourseListItem[];
@@ -117,48 +108,13 @@ export default async function CoursesPage() {
             </ol>
           </nav>
 
-          <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7">
-              <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-brand-700">
-                Course Catalog · Mentor-Led · Kakinada &amp; Online
-              </p>
-              <h1 className="mt-2.5 max-w-2xl font-display text-display-s font-semibold leading-[1.06] tracking-tight text-ink">
-                Explore our courses.
-              </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-ink-2 sm:text-lg">
-                Practical, roadmap-structured programs in AI, entrepreneurship, software engineering, and creative arts — built around doing, with mentors guiding every step.
-              </p>
-            </div>
-
-            {/* Learning Guarantee Card */}
-            <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-rule bg-[#ffffff] shadow-elev2">
-                <div className="p-5 sm:p-6">
-                  <div className="flex items-center gap-3.5">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-rule bg-paper text-brand-700 shadow-sm sm:h-14 sm:w-14">
-                      <WorkspacePremium sx={{ fontSize: 28 }} className="text-brand-600" aria-hidden />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[10.5px] font-mono font-semibold uppercase tracking-[0.12em] text-brand-700">
-                        Learning Standard
-                      </p>
-                      <p className="font-display text-base font-semibold text-ink sm:text-lg">
-                        Every Course Includes
-                      </p>
-                    </div>
-                  </div>
-
-                  <ul className="mt-4 space-y-2.5 border-t border-rule pt-4 text-xs font-medium text-ink-2 sm:text-sm">
-                    {PASS_PERKS.map((perk) => (
-                      <li key={perk} className="flex items-center gap-2">
-                        <CheckCircle sx={{ fontSize: 16 }} className="shrink-0 text-brand-600" aria-hidden />
-                        <span>{perk}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
+          <div className="max-w-2xl">
+            <h1 className="font-display text-display-s font-semibold leading-[1.06] tracking-tight text-ink">
+              Courses
+            </h1>
+            <p className="mt-3 text-base text-ink-2 sm:text-lg">
+              Mentor-led practical programs across tech and creative arts.
+            </p>
           </div>
         </div>
       </section>
@@ -188,39 +144,6 @@ export default async function CoursesPage() {
             initialCategories={categoriesRes ? initialCategories : undefined}
           />
         </Suspense>
-
-        {/* Community & Open Resources Callout */}
-        <section className="mt-14 overflow-hidden rounded-3xl bg-brand-900 p-6 text-white shadow-elev2 sm:p-9">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-brand-100">
-                <WorkspacePremium sx={{ fontSize: 14 }} aria-hidden />
-                <span>Open Learning &amp; Teaching</span>
-              </div>
-              <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                Start with free notes or teach a course.
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-brand-100/85 sm:text-base">
-                Browse self-paced open guides at no cost, or apply to become a paid mentor for learners in your field.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-3">
-              <Link
-                href="/resources"
-                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#ffffff] px-5 text-sm font-semibold text-brand-900 shadow-sm transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                Browse free resources
-                <ArrowForward sx={{ fontSize: 16 }} aria-hidden />
-              </Link>
-              <Link
-                href="/mentor"
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                Apply to mentor
-              </Link>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   );

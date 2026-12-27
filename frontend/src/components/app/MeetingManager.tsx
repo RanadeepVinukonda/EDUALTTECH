@@ -15,6 +15,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import Button, { buttonClass } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/app/admin/admin-ui";
 import Dropzone from "@/components/ui/Dropzone";
 import FlipClock from "@/components/ui/FlipClock";
 import Title from "@mui/icons-material/Title";
@@ -129,6 +130,10 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [topics, setTopics] = useState<{ id: string; title: string; chapterId: string; chapterTitle: string }[]>([]);
+  const [linkDraftFor, setLinkDraftFor] = useState<string | null>(null);
+  const [linkDraftUrl, setLinkDraftUrl] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState<MeetingRow | null>(null);
+  const [canceling, setCanceling] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -237,15 +242,16 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
     }
   }
 
-  async function toggleShare(m: MeetingRow) {
-    let urlToUse = m.meetingUrl;
+  async function toggleShare(m: MeetingRow, overrideUrl?: string) {
+    const urlToUse = (overrideUrl ?? m.meetingUrl ?? "").trim();
     if (!m.isLinkShared && !urlToUse) {
-      const entered = prompt("Paste the live session meeting link to share with students:");
-      if (!entered || !isValidUrl(entered.trim())) {
-        if (entered !== null) notifyError("Please enter a valid URL.");
-        return;
-      }
-      urlToUse = entered.trim();
+      setLinkDraftFor(m.id);
+      setLinkDraftUrl("");
+      return;
+    }
+    if (!m.isLinkShared && !isValidUrl(urlToUse)) {
+      notifyError("Please enter a valid URL.");
+      return;
     }
     setTogglingId(m.id);
     try {
@@ -253,6 +259,8 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
         meetingUrl: urlToUse,
         isLinkShared: !m.isLinkShared,
       });
+      setLinkDraftFor(null);
+      setLinkDraftUrl("");
       notifySuccess(!m.isLinkShared ? "Meeting link shared with learners." : "Meeting link hidden from learners.");
       await load();
     } catch (e) {
@@ -263,13 +271,16 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
   }
 
   async function remove(m: MeetingRow) {
-    if (!confirm(`Cancel meeting "${m.title}"? This cannot be undone.`)) return;
+    setCanceling(true);
     try {
       await apiDelete(`/meetings/${m.id}`);
       notifySuccess("Meeting cancelled.");
+      setConfirmCancel(null);
       await load();
     } catch (e) {
       notifyError(e instanceof Error ? e.message : "Could not cancel the meeting.");
+    } finally {
+      setCanceling(false);
     }
   }
 
@@ -454,13 +465,38 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
                       )}
                       {!readOnly && <RecordingUploader meetingId={m.id} hasRecording={Boolean(m.hasRecording)} onDone={() => void load()} />}
                       {!readOnly && (
-                        <button type="button" className={buttonClass("danger", "sm")} onClick={() => void remove(m)}>
+                        <button type="button" className={buttonClass("danger", "sm")} onClick={() => setConfirmCancel(m)}>
                           Cancel
                         </button>
                       )}
                       {readOnly && m.hasRecording && <RecordingPlayer meetingId={m.id} poster={poster} />}
                     </div>
                   </div>
+                  {!readOnly && linkDraftFor === m.id && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (linkDraftUrl.trim()) void toggleShare(m, linkDraftUrl.trim());
+                      }}
+                      className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2"
+                    >
+                      <input
+                        type="url"
+                        required
+                        value={linkDraftUrl}
+                        onChange={(e) => setLinkDraftUrl(e.target.value)}
+                        placeholder="https://meet..."
+                        aria-label="Session meeting URL"
+                        className="h-9 min-w-[14rem] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs outline-none focus:border-brand-600"
+                      />
+                      <Button type="submit" size="sm" loading={togglingId === m.id}>
+                        Save &amp; share
+                      </Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setLinkDraftFor(null)}>
+                        Cancel
+                      </Button>
+                    </form>
+                  )}
                   {upcoming && (
                     <div className="rounded-xl bg-ink-900/95 p-3">
                       <FlipClock to={m.scheduledAt} label="Starts in" />
@@ -472,6 +508,18 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
           </ul>
         )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(confirmCancel)}
+        title="Cancel meeting"
+        confirmLabel={canceling ? "Cancelling…" : "Cancel meeting"}
+        tone="danger"
+        busy={canceling}
+        onClose={() => !canceling && setConfirmCancel(null)}
+        onConfirm={() => confirmCancel && void remove(confirmCancel)}
+      >
+        {confirmCancel ? `Cancel meeting "${confirmCancel.title}"? This cannot be undone.` : null}
+      </ConfirmDialog>
     </div>
   );
 }

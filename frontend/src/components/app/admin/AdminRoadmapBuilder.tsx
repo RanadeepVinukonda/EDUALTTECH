@@ -70,7 +70,7 @@ export default function AdminRoadmapBuilder({
       {!embedded && (
         <AdminHeader
           title="Roadmap builder"
-          description={courseTitle ? `${courseTitle} · chapters, topics and lessons in order.` : "Structure the course into chapters, topics and lessons."}
+          description={courseTitle ?? undefined}
           actions={
             <Link href={`/dashboard/admin/courses/${courseId}`} className="text-sm font-semibold text-brand-700 hover:underline">
               ← Course editor
@@ -91,7 +91,7 @@ export default function AdminRoadmapBuilder({
           {!data || data.chapters.length === 0 ? (
             <EmptyState
               title="No roadmap yet"
-              description="Add the first chapter, then topics and lessons. A course needs at least one chapter with a topic before it can be published."
+              description="Add the first chapter, then topics and lessons."
             />
           ) : (
             <div className="space-y-4">
@@ -760,9 +760,6 @@ function AddLessonForm({ topicId, onChanged }: { topicId: string; onChanged: (up
   return (
     <details className="rounded-lg border border-dashed border-slate-300 bg-white p-3">
       <summary className="cursor-pointer text-sm font-semibold text-brand-700">Add item</summary>
-      <p className="mt-2 text-xs text-slate-500">
-        Add notes below to unlock this item immediately for enrolled learners, or leave blank to draft for the mentor.
-      </p>
       <form onSubmit={submit} className="mt-3 space-y-2.5" noValidate>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-[200px] flex-1">

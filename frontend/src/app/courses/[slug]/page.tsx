@@ -101,6 +101,13 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
     .filter(Boolean);
   const outcomes = outcomeLines.length > 1 ? outcomeLines : [];
   const skills = Array.from(new Set([...course.features, ...course.tags]));
+  const hasAboutDetails = Boolean(
+    (course.learningOutcomes && course.learningOutcomes.length > 0) ||
+      outcomes.length > 0 ||
+      (course.prerequisites && course.prerequisites.length > 0) ||
+      skills.length > 0 ||
+      (course.roadmapSummary?.trim() && course.roadmapSummary.trim() !== course.description.trim()),
+  );
 
   const courseJsonLd = courseDetailSchema(base, course, lessonsTotal);
   const breadcrumbJsonLd = breadcrumbSchema(base, [
@@ -173,7 +180,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
             </span>
             {lessonsTotal > 0 && (
               <span className="rounded-lg border border-white/25 bg-white/15 px-3 py-1.5">
-                {lessonsTotal} Lessons
+                {lessonsTotal} {lessonsTotal === 1 ? "Lesson" : "Lessons"}
               </span>
             )}
             {course.level && (
@@ -186,7 +193,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
             </span>
             {course.enrolledCount > 0 && (
               <span className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white">
-                {course.enrolledCount.toLocaleString()} learners enrolled
+                {course.enrolledCount.toLocaleString()} {course.enrolledCount === 1 ? "learner" : "learners"} enrolled
               </span>
             )}
           </div>
@@ -196,12 +203,14 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
       {/* Sticky Section Navigation Tabs */}
       <nav aria-label="Course sections" className="sticky top-16 z-30 border-b border-rule bg-[#ffffff]/95 backdrop-blur">
         <div className={`${wrap} -mb-px flex gap-6 overflow-x-auto`}>
-          <a
-            href="#about"
-            className="whitespace-nowrap border-b-2 border-brand-600 py-3.5 text-sm font-semibold text-brand-800 transition-colors"
-          >
-            Overview
-          </a>
+          {hasAboutDetails && (
+            <a
+              href="#about"
+              className="whitespace-nowrap border-b-2 border-brand-600 py-3.5 text-sm font-semibold text-brand-800 transition-colors"
+            >
+              Details
+            </a>
+          )}
           <a
             href="#syllabus"
             className="whitespace-nowrap border-b-2 border-transparent py-3.5 text-sm font-medium text-ink-2 transition-colors hover:border-brand-300 hover:text-ink"
@@ -219,13 +228,10 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
 
       <div className={`${wrap} grid gap-10 py-10 sm:py-12 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12`}>
         <main className="min-w-0 space-y-10">
-          {/* Overview: What you'll learn + skills */}
+          {hasAboutDetails && (
           <section id="about" aria-labelledby="learn-heading" className="scroll-mt-32">
             <div className="rounded-2xl border border-rule bg-[#ffffff] p-6 shadow-elev1 sm:p-8">
-              <p className="text-xs font-mono font-semibold uppercase tracking-[0.12em] text-brand-700">
-                Course Overview
-              </p>
-              <h2 id="learn-heading" className="mt-1.5 font-display text-2xl font-semibold text-ink sm:text-[26px]">
+              <h2 id="learn-heading" className="font-display text-2xl font-semibold text-ink sm:text-[26px]">
                 {course.roadmapTitle?.trim() || "What you'll learn"}
               </h2>
 
@@ -296,6 +302,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
               )}
             </div>
           </section>
+          )}
 
           {/* Visual Roadmap Syllabus */}
           <section id="syllabus" aria-labelledby="syllabus-heading" className="scroll-mt-32">
@@ -314,7 +321,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                 </span>
                 {lessonsTotal > 0 && (
                   <span className="rounded-full border border-rule bg-[#ffffff] px-3 py-1 shadow-elev1">
-                    {lessonsTotal} lessons
+                    {lessonsTotal} {lessonsTotal === 1 ? "lesson" : "lessons"}
                   </span>
                 )}
                 <span className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-brand-800">
@@ -386,7 +393,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                                       >
                                         <span className="min-w-0 flex-1 font-medium text-ink">{l.title}</span>
                                         <span className="shrink-0 rounded-full border border-rule bg-paper-2 px-2.5 py-0.5 text-[11px] font-semibold text-muted">
-                                          {l.type === "VIDEO" ? "Video" : "Reading"}
+                                          {l.type === "VIDEO" ? "Video" : l.type === "PROJECT" ? "Project" : "Reading"}
                                         </span>
                                       </li>
                                     ))}
@@ -456,11 +463,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                 <div className="mx-auto w-fit pl-20">
                   <TapLoader />
                 </div>
-                <p className="mt-5 font-display text-lg font-semibold text-ink">Waiting for a mentor</p>
-                <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-2">
-                  No mentor is assigned to this course yet. Check back soon, or apply to teach this course as a paid mentor.
-                </p>
-                <div className="mt-5">
+                <p className="mt-5 font-display text-lg font-semibold text-ink">No mentor assigned yet</p>
+                <div className="mt-4">
                   <Link
                     href={`/dashboard/mentor/apply?course=${encodeURIComponent(course.slug)}`}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2 text-xs font-semibold text-brand-800 transition-colors hover:bg-brand-100"
@@ -522,10 +526,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                   <dd className="font-semibold text-ink">Self-paced</dd>
                 </div>
               </dl>
-
-              <p className="mt-4 text-[11.5px] leading-relaxed text-muted">
-                Seats are limited. Learning content becomes available after confirmed enrolment.
-              </p>
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4 text-xs">
                 <Link href="/courses" className="font-semibold text-brand-700 hover:text-brand-800">

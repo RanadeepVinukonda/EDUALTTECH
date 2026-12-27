@@ -171,7 +171,7 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{lesson.title}</h1>
           <p className="flex shrink-0 items-center gap-2 text-sm text-muted">
-            {lesson.type === "VIDEO" ? "Video lesson" : "Reading"}
+            {lesson.type === "VIDEO" ? "Video lesson" : lesson.type === "PROJECT" ? "Project" : "Reading"}
             {done && <span className="font-semibold text-accent">Completed</span>}
           </p>
         </div>
@@ -192,13 +192,10 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
               <p className="text-sm text-slate-500">Loading video…</p>
             )
           ) : lesson.contentUrl ? (
-            <div className="space-y-3">
+            <div>
               <a href={lesson.contentUrl} target="_blank" rel="noreferrer" className={buttonClass("primary", "sm")}>
                 Open video lesson
               </a>
-              <p className="text-xs text-slate-500">
-                Opens the course&apos;s video in a new tab. Captions and transcripts are shown where the source provides them.
-              </p>
             </div>
           ) : (
             <p className="text-sm text-slate-500">No video has been added to this lesson yet.</p>

@@ -94,7 +94,6 @@ export default function TeachingWorkspace({ slug }: { slug: string }) {
   }
 
   const course = detail.course;
-  const isOwner = detail.access.isCreator || detail.access.isAdmin;
 
   return (
     <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
@@ -131,14 +130,14 @@ export default function TeachingWorkspace({ slug }: { slug: string }) {
                   type="text"
                   value={annTitle}
                   onChange={(e) => setAnnTitle(e.target.value)}
-                  placeholder="Announcement headline (e.g. Week 3 assignment & session prep)"
+                  placeholder="Announcement headline"
                   className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-brand-600"
                 />
                 <textarea
                   rows={2}
                   value={annBody}
                   onChange={(e) => setAnnBody(e.target.value)}
-                  placeholder="Message shown on every enrolled seeker's dashboard..."
+                  placeholder="Message for enrolled learners..."
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600"
                 />
                 <Button type="submit" size="sm" loading={annBusy}>
@@ -182,10 +181,9 @@ export default function TeachingWorkspace({ slug }: { slug: string }) {
             <section aria-label="Teaching tasks" className="min-w-0 rounded-lg border border-slate-200 bg-paper">
               <div className="border-b border-slate-200 px-4 py-3 sm:px-5">
                 <h2 className="mt-0.5 font-display text-lg font-semibold text-ink-900">Lessons and roadmap</h2>
-                <p className="mt-1 text-sm text-slate-600">Review the curriculum and make updates from the lesson controls.</p>
               </div>
               <div className="min-w-0 p-3 sm:p-5">
-                <LessonWorkbench courseId={course.id} roadmap={roadmap} isOwner={isOwner} onChanged={() => void reload()} />
+                <LessonWorkbench courseId={course.id} roadmap={roadmap} onChanged={() => void reload()} />
               </div>
             </section>
           ) : (

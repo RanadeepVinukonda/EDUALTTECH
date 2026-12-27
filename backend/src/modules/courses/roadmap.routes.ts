@@ -199,7 +199,17 @@ const lessonPatchBody = z.object({
 async function lessonContext(lessonId: string) {
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
-    select: { id: true, courseId: true, topicId: true, title: true, contentUrl: true, textContent: true, videoPath: true, isPublished: true },
+    select: {
+      id: true,
+      courseId: true,
+      topicId: true,
+      title: true,
+      contentUrl: true,
+      textContent: true,
+      videoPath: true,
+      resourceArticleId: true,
+      isPublished: true,
+    },
   });
   if (!lesson) throw ApiError.notFound("Lesson not found");
   return lesson;
@@ -266,7 +276,13 @@ router.patch("/lessons/:id", requireAuth, validate({ body: lessonPatchBody }), a
   if (input.isPublished === true) {
     const contentUrl = input.contentUrl !== undefined ? input.contentUrl : lesson.contentUrl;
     const textContent = input.textContent !== undefined ? input.textContent : lesson.textContent;
-    const hasContent = Boolean(lesson.videoPath) || Boolean(contentUrl) || Boolean(typeof textContent === "string" && textContent.trim());
+    const resourceArticleId =
+      input.resourceArticleId !== undefined ? input.resourceArticleId : lesson.resourceArticleId;
+    const hasContent =
+      Boolean(lesson.videoPath) ||
+      Boolean(contentUrl) ||
+      Boolean(resourceArticleId) ||
+      Boolean(typeof textContent === "string" && textContent.trim());
     if (!hasContent) {
       throw ApiError.badRequest("Add a video, a live-class link, or lesson content before unlocking this lesson.");
     }

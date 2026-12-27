@@ -9,7 +9,6 @@ import { notifyError, notifySuccess } from "@/lib/notify";
 import Button, { buttonClass } from "@/components/ui/Button";
 import { DeleteButton } from "@/components/ui/IconActionButton";
 import Input from "@/components/ui/Input";
-import Checkbox from "@/components/ui/Checkbox";
 import Dropzone from "@/components/ui/Dropzone";
 import Select from "@/components/ui/Select";
 import MarkdownEditor from "@/components/ui/MarkdownEditor";
@@ -136,11 +135,16 @@ function RecordingForm({ lesson, ctx, onClose }: { lesson: LessonRow; ctx: Ctx; 
     setBusy(true);
     try {
       if (mode === "link") {
-        await apiPatch(`/courses/lessons/${lesson.id}`, { type: "VIDEO", contentUrl: url.trim() });
+        await apiPatch(`/courses/lessons/${lesson.id}`, {
+          type: "VIDEO",
+          contentUrl: url.trim(),
+          isPublished: true,
+        });
       } else {
         await uploadPrivateFile(`/courses/lessons/${lesson.id}/video/sign`, `/courses/lessons/${lesson.id}/video`, file!);
+        await apiPatch(`/courses/lessons/${lesson.id}`, { isPublished: true });
       }
-      notifySuccess("Recording saved.");
+      notifySuccess("Recording saved and published.");
       ctx.onChanged();
       onClose();
     } catch (e) {
@@ -176,10 +180,15 @@ function TextForm({ lesson, ctx, onClose }: { lesson: LessonRow; ctx: Ctx; onClo
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const trimmed = text.trim();
     setBusy(true);
     try {
-      await apiPatch(`/courses/lessons/${lesson.id}`, { type: "READING", textContent: text.trim() ? text : null });
-      notifySuccess("Lesson text saved.");
+      await apiPatch(`/courses/lessons/${lesson.id}`, {
+        type: "READING",
+        textContent: trimmed ? text : null,
+        isPublished: Boolean(trimmed),
+      });
+      notifySuccess(trimmed ? "Lesson text saved and published to seekers." : "Lesson text cleared.");
       ctx.onChanged();
       onClose();
     } catch (e) {
@@ -297,8 +306,9 @@ function ArticleForm({ lesson, ctx, onClose }: { lesson: LessonRow; ctx: Ctx; on
     try {
       await apiPatch(`/courses/lessons/${lesson.id}`, {
         resourceArticleId: selectedId || null,
+        ...(selectedId ? { isPublished: true } : {}),
       });
-      notifySuccess("Supplementary guide linked.");
+      notifySuccess("Knowledge guide saved.");
       ctx.onChanged();
       onClose();
     } catch (e) {
@@ -310,10 +320,7 @@ function ArticleForm({ lesson, ctx, onClose }: { lesson: LessonRow; ctx: Ctx; on
 
   return (
     <form onSubmit={submit} className="mt-3 flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-      <p className="text-xs font-semibold text-slate-700">Link Supplementary Knowledge Guide</p>
-      <p className="text-[11px] text-slate-500">
-        Connect an open tutorial from the Resource Library for learners to read alongside this lesson.
-      </p>
+      <p className="text-xs font-semibold text-slate-700">Knowledge guide</p>
       {loading ? (
         <p className="text-xs text-slate-400">Loading tutorials…</p>
       ) : (
@@ -343,8 +350,13 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
   const [panel, setPanel] = useState<Panel | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [title, setTitle] = useState(lesson.title);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setTitle(lesson.title);
+  }, [lesson.title]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -364,13 +376,17 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
 
   const meeting = ctx.nextMeeting.get(lesson.id);
   const resCount = ctx.resourceCount.get(lesson.id) ?? 0;
-  const hasContent = lesson.hasVideo || Boolean(lesson.contentUrl) || Boolean((lesson.textContent ?? "").trim());
+  const hasContent =
+    lesson.hasVideo ||
+    Boolean(lesson.contentUrl) ||
+    Boolean(lesson.resourceArticleId) ||
+    Boolean((lesson.textContent ?? "").trim());
 
-  async function toggleComplete(next: boolean) {
+  async function togglePublished(next: boolean) {
     setBusy(true);
     try {
       await apiPatch(`/courses/lessons/${lesson.id}`, { isPublished: next });
-      notifySuccess(next ? "Lesson unlocked — learners notified." : "Lesson locked.");
+      notifySuccess(next ? "Lesson published to seekers." : "Lesson moved to draft.");
       ctx.onChanged();
     } catch (e) {
       notifyError(describeError(e, "Could not update the lesson."));
@@ -395,11 +411,11 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
   }
 
   async function remove() {
-    if (!confirm(`Delete lesson "${lesson.title}"? This cannot be undone.`)) return;
     setBusy(true);
     try {
       await apiDelete(`/courses/lessons/${lesson.id}`);
       notifySuccess("Lesson deleted.");
+      setConfirmDelete(false);
       ctx.onChanged();
     } catch (e) {
       notifyError(describeError(e, "Could not delete the lesson."));
@@ -432,12 +448,6 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Checkbox
-          checked={lesson.isPublished}
-          disabled={busy || (!lesson.isPublished && !hasContent)}
-          onChange={(v) => void toggleComplete(v)}
-          aria-label={`Mark ${lesson.title} ${lesson.isPublished ? "not completed" : "completed"}`}
-        />
         <div className="min-w-0 flex-1">
           {editing ? (
             <div className="flex items-center gap-2">
@@ -447,25 +457,30 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
             </div>
           ) : (
             <>
-              <button type="button" className="text-left text-sm font-medium text-ink-900 hover:text-brand-700" onClick={() => setEditing(true)} title="Rename lesson">
-                {index + 1}. {lesson.title}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="text-left text-sm font-medium text-ink-900 hover:text-brand-700" onClick={() => setEditing(true)} title="Rename lesson">
+                  {index + 1}. {lesson.title}
+                </button>
+                <span
+                  className={
+                    lesson.isPublished
+                      ? "rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800"
+                      : "rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                  }
+                >
+                  {lesson.isPublished ? "Published" : "Draft"}
+                </span>
+              </div>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                 {Boolean((lesson.textContent ?? "").trim()) && (
-                  <span className="inline-flex items-center gap-1 text-slate-500"><Article fontSize="inherit" aria-hidden /> text set</span>
+                  <span className="inline-flex items-center gap-1 text-slate-500"><Article fontSize="inherit" aria-hidden /> text added</span>
                 )}
-                {lesson.hasVideo && <span className="inline-flex items-center gap-1 text-slate-500"><Movie fontSize="inherit" aria-hidden /> uploaded</span>}
+                {lesson.hasVideo && <span className="inline-flex items-center gap-1 text-slate-500"><Movie fontSize="inherit" aria-hidden /> video uploaded</span>}
                 {resCount > 0 && <span className="inline-flex items-center gap-1"><MenuBook fontSize="inherit" aria-hidden /> {resCount} {resCount === 1 ? "resource" : "resources"}</span>}
                 {lesson.resourceArticle && (
-                  <span className="inline-flex items-center gap-1 text-xs text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md font-semibold">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
                     <School fontSize="inherit" aria-hidden /> Guide: {lesson.resourceArticle.title}
                   </span>
-                )}
-                {lesson.isPublished && (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span className="font-semibold text-emerald-700">Completed</span>
-                  </>
                 )}
               </p>
             </>
@@ -480,7 +495,17 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
           </span>
         )}
 
-        <div className="relative flex items-center gap-1">
+        <div className="relative flex flex-wrap items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy || (!lesson.isPublished && !hasContent)}
+            title={!lesson.isPublished && !hasContent ? "Add text, a video, or a link before publishing" : undefined}
+            onClick={() => void togglePublished(!lesson.isPublished)}
+          >
+            {lesson.isPublished ? "Unpublish" : "Publish"}
+          </Button>
           <div ref={menuRef}>
             <button
               type="button"
@@ -495,7 +520,7 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
               <div className="absolute right-0 top-full z-10 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
                 {[
                   { kind: "text" as Panel, label: "Lesson text", icon: <Article fontSize="small" /> },
-                  { kind: "article" as Panel, label: "Link Knowledge Guide", icon: <School fontSize="small" /> },
+                  { kind: "article" as Panel, label: "Knowledge guide", icon: <School fontSize="small" /> },
                   { kind: "resource" as Panel, label: "Add resource", icon: <MenuBook fontSize="small" /> },
                   { kind: "meeting" as Panel, label: "Schedule meeting", icon: <Event fontSize="small" /> },
                   { kind: "recording" as Panel, label: "Recording (link/file)", icon: <Movie fontSize="small" /> },
@@ -515,9 +540,22 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
           </div>
           <button type="button" className={buttonClass("ghost", "sm")} onClick={() => void move(-1)} disabled={index === 0 || busy} aria-label="Move lesson up">↑</button>
           <button type="button" className={buttonClass("ghost", "sm")} onClick={() => void move(1)} disabled={index === siblings.length - 1 || busy} aria-label="Move lesson down">↓</button>
-          <DeleteButton onClick={() => void remove()} disabled={busy} />
+          <DeleteButton onClick={() => setConfirmDelete(true)} disabled={busy} />
         </div>
       </div>
+      {confirmDelete && (
+        <div role="alertdialog" aria-modal="true" aria-label="Confirm delete lesson" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+          <p className="text-sm text-red-700">Delete “{lesson.title}”? This cannot be undone.</p>
+          <div className="mt-2 flex gap-2">
+            <Button type="button" variant="danger" size="sm" autoFocus loading={busy} onClick={() => void remove()}>
+              Delete lesson
+            </Button>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
       {panel === "meeting" && <MeetingForm lesson={lesson} ctx={ctx} onClose={() => setPanel(null)} />}
       {panel === "recording" && <RecordingForm lesson={lesson} ctx={ctx} onClose={() => setPanel(null)} />}
       {panel === "resource" && <ResourceForm lesson={lesson} ctx={ctx} onClose={() => setPanel(null)} />}
@@ -531,12 +569,10 @@ export default function LessonWorkbench({
   courseId,
   roadmap,
   onChanged,
-  isOwner,
 }: {
   courseId: string;
   roadmap: Roadmap;
   onChanged: () => void;
-  isOwner: boolean;
 }) {
   const [meetings, setMeetings] = useState<MeetingRow[]>([]);
   const [resources, setResources] = useState<ResourceRow[]>([]);
@@ -591,14 +627,6 @@ export default function LessonWorkbench({
 
   return (
     <div className="flex flex-col gap-6">
-      {!isOwner && (
-        <p role="note" className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-          For each lesson add whatever it needs: <strong>lesson text</strong>, <strong>resources</strong>,
-          a <strong>meeting</strong>, or a <strong>recording</strong>. Tick the checkbox to mark a lesson
-          complete and make it available to learners.
-        </p>
-      )}
-
       {roadmap.chapters.length === 0 && <p className="text-sm text-slate-500">This course has no chapters yet.</p>}
 
       {roadmap.chapters.map((chapter: ChapterRow) => (

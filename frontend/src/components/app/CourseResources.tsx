@@ -15,6 +15,7 @@ import Select from "@/components/ui/Select";
 import Checkbox from "@/components/ui/Checkbox";
 import Button, { buttonClass } from "@/components/ui/Button";
 import { DeleteButton } from "@/components/ui/IconActionButton";
+import { ConfirmDialog } from "@/components/app/admin/admin-ui";
 import Category from "@mui/icons-material/Category";
 import MenuBook from "@mui/icons-material/MenuBook";
 
@@ -66,6 +67,7 @@ export default function CourseResources({ slug }: { slug: string }) {
   const [editDescription, setEditDescription] = useState("");
   const [editPublished, setEditPublished] = useState(true);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ResourceRow | null>(null);
 
   const courseId = detail?.course.id;
   const isStaff = Boolean(detail?.access.isStaff);
@@ -189,7 +191,7 @@ export default function CourseResources({ slug }: { slug: string }) {
   }
 
   async function remove(r: ResourceRow) {
-    if (!confirm(`Delete "${r.title}"? This removes the file and cannot be undone.`)) return;
+    setConfirmDelete(null);
     setRowBusy(r.id);
     try {
       await apiDelete(`/resources/${r.id}`);
@@ -255,9 +257,6 @@ export default function CourseResources({ slug }: { slug: string }) {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-semibold text-ink">Resources</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            {isStaff ? "Post files and links for this course. Attach them to a topic in the roadmap." : "Files and links shared for this course."}
-          </p>
         </div>
       </header>
 
@@ -313,7 +312,7 @@ export default function CourseResources({ slug }: { slug: string }) {
                 accept={ACCEPT}
                 file={file}
                 ariaLabel="Resource file"
-                hint="Up to 5 MB. File type is validated by the server."
+                hint="Up to 5 MB."
                 onFile={setFile}
               />
             ) : (
@@ -400,7 +399,7 @@ export default function CourseResources({ slug }: { slug: string }) {
                                   Edit
                                 </button>
                                 <DeleteButton
-                                  onClick={() => void remove(r)}
+                                  onClick={() => setConfirmDelete(r)}
                                   disabled={rowBusy === r.id}
                                 />
                               </>
@@ -416,6 +415,18 @@ export default function CourseResources({ slug }: { slug: string }) {
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(confirmDelete)}
+        title="Delete resource"
+        confirmLabel="Delete"
+        tone="danger"
+        busy={Boolean(confirmDelete && rowBusy === confirmDelete.id)}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={() => confirmDelete && void remove(confirmDelete)}
+      >
+        {confirmDelete ? `Delete "${confirmDelete.title}"? This removes the file and cannot be undone.` : null}
+      </ConfirmDialog>
     </div>
   );
 }

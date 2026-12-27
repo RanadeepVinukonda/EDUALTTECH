@@ -110,6 +110,8 @@ export default function DashboardView() {
 
   // Mentor quick link-share state
   const [sharingMeetingId, setSharingMeetingId] = useState<string | null>(null);
+  const [linkDraftFor, setLinkDraftFor] = useState<string | null>(null);
+  const [linkDraftUrl, setLinkDraftUrl] = useState("");
 
   const load = useCallback(async () => {
     setError(null);
@@ -234,12 +236,12 @@ export default function DashboardView() {
     }
   }
 
-  async function toggleShareMeetingLink(m: MeetingRow) {
-    let urlToUse = m.meetingUrl;
+  async function toggleShareMeetingLink(m: MeetingRow, overrideUrl?: string) {
+    const urlToUse = (overrideUrl ?? m.meetingUrl ?? "").trim();
     if (!m.isLinkShared && !urlToUse) {
-      const entered = prompt("Paste the session meeting link to share with students:");
-      if (!entered || !entered.trim()) return;
-      urlToUse = entered.trim();
+      setLinkDraftFor(m.id);
+      setLinkDraftUrl("");
+      return;
     }
     setSharingMeetingId(m.id);
     try {
@@ -247,6 +249,8 @@ export default function DashboardView() {
         meetingUrl: urlToUse,
         isLinkShared: !m.isLinkShared,
       });
+      setLinkDraftFor(null);
+      setLinkDraftUrl("");
       notifySuccess(!m.isLinkShared ? "Meeting link shared with learners." : "Meeting link hidden.");
       await load();
     } catch (err) {
@@ -590,6 +594,39 @@ export default function DashboardView() {
                   )}
                 </div>
               </div>
+              {linkDraftFor === mentorNext.id && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (linkDraftUrl.trim()) void toggleShareMeetingLink(mentorNext, linkDraftUrl.trim());
+                  }}
+                  className="mt-3 flex flex-wrap items-center gap-2 border-t border-rule pt-3"
+                >
+                  <input
+                    type="url"
+                    required
+                    value={linkDraftUrl}
+                    onChange={(e) => setLinkDraftUrl(e.target.value)}
+                    placeholder="https://meet..."
+                    aria-label="Session meeting URL"
+                    className="h-9 min-w-[14rem] flex-1 rounded-lg border border-rule bg-paper px-3 text-xs outline-none focus:border-brand-600"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sharingMeetingId === mentorNext.id || !linkDraftUrl.trim()}
+                    className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                  >
+                    Save &amp; share
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLinkDraftFor(null)}
+                    className="rounded-lg border border-rule px-3 py-1.5 text-xs font-semibold text-muted"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              )}
             </section>
           )}
 
@@ -747,6 +784,39 @@ export default function DashboardView() {
                   </button>
                 </div>
               </div>
+              {linkDraftFor === mentorNext.id && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (linkDraftUrl.trim()) void toggleShareMeetingLink(mentorNext, linkDraftUrl.trim());
+                  }}
+                  className="mt-3 flex flex-wrap items-center gap-2 border-t border-rule pt-3"
+                >
+                  <input
+                    type="url"
+                    required
+                    value={linkDraftUrl}
+                    onChange={(e) => setLinkDraftUrl(e.target.value)}
+                    placeholder="https://meet..."
+                    aria-label="Session meeting URL"
+                    className="h-9 min-w-[14rem] flex-1 rounded-lg border border-rule bg-paper px-3 text-xs outline-none focus:border-brand-600"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sharingMeetingId === mentorNext.id || !linkDraftUrl.trim()}
+                    className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                  >
+                    Save &amp; share
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLinkDraftFor(null)}
+                    className="rounded-lg border border-rule px-3 py-1.5 text-xs font-semibold text-muted"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              )}
             </section>
           )}
 
@@ -778,7 +848,7 @@ export default function DashboardView() {
                     <p className="text-xs font-semibold text-accent">{row.course.category}</p>
                     <h3 className="mt-1 font-display text-base font-semibold text-ink">{row.course.title}</h3>
                     <p className="mt-2 text-xs text-muted">
-                      {row.course._count?.participants ?? 0} learners enrolled
+                      {(row.course._count?.participants ?? 0)} {(row.course._count?.participants ?? 0) === 1 ? "learner" : "learners"} enrolled
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       <Link
@@ -832,6 +902,39 @@ export default function DashboardView() {
                     >
                       {s.isLinkShared ? "Hide link" : "Add / Share link"}
                     </button>
+                    {linkDraftFor === s.id && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (linkDraftUrl.trim()) void toggleShareMeetingLink(s, linkDraftUrl.trim());
+                        }}
+                        className="mt-2 flex w-full flex-wrap items-center gap-2 border-t border-rule pt-2"
+                      >
+                        <input
+                          type="url"
+                          required
+                          value={linkDraftUrl}
+                          onChange={(e) => setLinkDraftUrl(e.target.value)}
+                          placeholder="https://meet..."
+                          aria-label="Session meeting URL"
+                          className="h-9 min-w-[14rem] flex-1 rounded-lg border border-rule bg-paper px-3 text-xs outline-none focus:border-brand-600"
+                        />
+                        <button
+                          type="submit"
+                          disabled={sharingMeetingId === s.id || !linkDraftUrl.trim()}
+                          className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                        >
+                          Save &amp; share
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLinkDraftFor(null)}
+                          className="rounded-lg border border-rule px-3 py-1.5 text-xs font-semibold text-muted"
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    )}
                   </li>
                 ))}
               </ul>
