@@ -112,11 +112,13 @@ interface CmsTeamItem {
   avatarUrl: string | null;
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function AboutPage() {
   const [base, cmsTeam, cmsWork] = await Promise.all([
     siteUrl(),
-    publicFetch<{ items: CmsTeamItem[] }>("/cms/public/team", {}, 120),
-    publicFetch<{ items: WorkItem[] }>("/cms/public/work", {}, 120),
+    publicFetch<{ items: CmsTeamItem[] }>("/cms/public/team", {}, 0),
+    publicFetch<{ items: WorkItem[] }>("/cms/public/work", {}, 0),
   ]);
 
   const teamMembers: TeamMember[] =

@@ -23,15 +23,7 @@ const MAX_POLL_OPTIONS = 40;
 
 /** Get the currently active poll for community voting */
 router.get("/active", optionalAuth, async (req, res) => {
-  res.setHeader(
-    "Cache-Control",
-    req.user ? "private, no-cache" : "public, max-age=5, s-maxage=15, stale-while-revalidate=30",
-  );
-
-  if (!req.user) {
-    const cached = fastCache.get("polls:active:anon");
-    if (cached) return res.json(cached);
-  }
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
 
   const poll = await prisma.coursePoll.findFirst({
     where: { status: "OPEN" },
@@ -44,9 +36,7 @@ router.get("/active", optionalAuth, async (req, res) => {
   });
 
   if (!poll) {
-    const payload = { success: true, data: { poll: null, userVotes: [] } };
-    if (!req.user) fastCache.set("polls:active:anon", payload, 30_000);
-    return res.json(payload);
+    return res.json({ success: true, data: { poll: null, userVotes: [] } });
   }
 
   // Check if current user has already voted
@@ -83,7 +73,6 @@ router.get("/active", optionalAuth, async (req, res) => {
     },
   };
 
-  if (!req.user) fastCache.set("polls:active:anon", payload, 30_000);
   res.json(payload);
 });
 

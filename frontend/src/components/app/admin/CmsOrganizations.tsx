@@ -36,13 +36,17 @@ export default function CmsOrganizations() {
 
   async function confirmDelete() {
     if (!deleting) return;
+    const target = deleting;
+    const prev = items.data;
+    setDeleting(null);
+    items.mutate((cur) => (cur ? { items: cur.items.filter((o) => o.id !== target.id) } : cur));
     setDeleteBusy(true);
     try {
-      await apiDelete(`/cms/admin/organizations/${deleting.id}`);
+      await apiDelete(`/cms/admin/organizations/${target.id}`);
       notifySuccess("School removed");
-      setDeleting(null);
       items.reload();
     } catch (e) {
+      if (prev) items.mutate(prev);
       notifyError(cmsError(e, "Could not delete the school"));
     } finally {
       setDeleteBusy(false);

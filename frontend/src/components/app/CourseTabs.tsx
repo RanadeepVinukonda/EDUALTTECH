@@ -11,8 +11,7 @@ interface Tab {
 }
 
 const TABS: Tab[] = [
-  { id: "overview", label: "Overview", segment: "" },
-  { id: "roadmap", label: "Roadmap", segment: "/roadmap" },
+  { id: "roadmap", label: "Roadmap", segment: "" },
   { id: "meetings", label: "Meetings", segment: "/meetings" },
   { id: "resources", label: "Resources", segment: "/resources" },
 ];
@@ -22,9 +21,13 @@ export default function CourseTabs({ slug }: { slug: string }) {
   const base = `/dashboard/courses/${slug}`;
 
   function isActive(tab: Tab): boolean {
-    if (tab.id === "overview") return pathname === base || pathname === `${base}/`;
     if (tab.id === "roadmap") {
-      return pathname.startsWith(`${base}/roadmap`) || pathname.startsWith(`${base}/lessons`);
+      return (
+        pathname === base ||
+        pathname === `${base}/` ||
+        pathname.startsWith(`${base}/roadmap`) ||
+        pathname.startsWith(`${base}/lessons`)
+      );
     }
     return pathname.startsWith(`${base}${tab.segment}`);
   }
@@ -32,7 +35,7 @@ export default function CourseTabs({ slug }: { slug: string }) {
   return (
     <nav
       aria-label="Course sections"
-      className="sticky top-16 z-30 grid grid-cols-4 overflow-x-auto border-b border-rule bg-paper/95 backdrop-blur [scrollbar-width:none] sm:flex sm:gap-1 [&::-webkit-scrollbar]:hidden"
+      className="sticky top-16 z-30 grid grid-cols-3 overflow-x-auto border-b border-rule bg-paper/95 backdrop-blur [scrollbar-width:none] sm:flex sm:gap-1 [&::-webkit-scrollbar]:hidden"
     >
       {TABS.map((t) => {
         const active = isActive(t);

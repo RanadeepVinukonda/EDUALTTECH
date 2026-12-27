@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import CourseTabs from "@/components/app/CourseTabs";
-import CourseOverviewView from "@/components/app/CourseOverviewView";
+import RoadmapView from "@/components/app/RoadmapView";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  return { title: `Course · ${slug.replace(/-/g, " ")}` };
+  return { title: `Roadmap · ${slug.replace(/-/g, " ")}` };
 }
 
 export default async function EnrolledCoursePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -12,7 +12,7 @@ export default async function EnrolledCoursePage({ params }: { params: Promise<{
   return (
     <div className="space-y-6">
       <CourseTabs slug={slug} />
-      <CourseOverviewView slug={slug} />
+      <RoadmapView slug={slug} />
     </div>
   );
 }

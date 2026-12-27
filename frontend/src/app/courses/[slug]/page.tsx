@@ -30,8 +30,10 @@ const TYPE_LABEL: Record<string, string> = {
   ALTERNATIVE_EDUCATION: "Alternative Education",
 };
 
+export const dynamic = "force-dynamic";
+
 async function load(slug: string) {
-  return publicFetchStrict<CourseDetailResponse>(`/courses/${slug}`, {}, 60);
+  return publicFetchStrict<CourseDetailResponse>(`/courses/${slug}`, {}, 0);
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

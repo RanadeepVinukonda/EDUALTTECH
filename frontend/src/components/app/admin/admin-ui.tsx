@@ -20,7 +20,8 @@ export function useDebouncedValue<T>(value: T, delay = 300): T {
 
 /**
  * Minimal async loader: runs `fn` on mount + whenever `deps` or a manual reload
- * change. Ignores stale responses (unmount / superseded request).
+ * change. Keeps previously loaded data visible during background refreshes and
+ * supports optimistic local mutations so saves feel instant.
  */
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
@@ -28,10 +29,12 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
   const seq = useRef(0);
+  const dataRef = useRef<T | null>(null);
+  dataRef.current = data;
 
   useEffect(() => {
     const id = ++seq.current;
-    setLoading(true);
+    if (dataRef.current === null) setLoading(true);
     setError(null);
     fn()
       .then((d) => {
@@ -47,7 +50,17 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick, ...deps]);
 
-  return { data, error, loading, reload: () => setTick((t) => t + 1) };
+  return {
+    data,
+    error,
+    loading,
+    reload: () => setTick((t) => t + 1),
+    mutate: (updater: T | ((prev: T | null) => T | null)) => {
+      setData((prev) =>
+        typeof updater === "function" ? (updater as (p: T | null) => T | null)(prev) : updater,
+      );
+    },
+  };
 }
 
 export function AdminHeader({

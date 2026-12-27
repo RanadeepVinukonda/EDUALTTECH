@@ -38,8 +38,8 @@ export default async function HomePage() {
     publicFetch<ActivePollResponse>("/polls/active", {}, 0),
     publicFetch<CoursesCatalogResponse>("/courses?type=EDUCATION&sort=newest&limit=4", {}, 0),
     publicFetch<CoursesCatalogResponse>("/courses?type=ALTERNATIVE_EDUCATION&sort=newest&limit=4", {}, 0),
-    publicFetch<{ items: OrganizationItem[] }>("/cms/public/organizations", {}, 60),
-    publicFetch<{ featured: ResourceArticleCard[] }>("/resources/featured", {}, 60),
+    publicFetch<{ items: OrganizationItem[] }>("/cms/public/organizations", {}, 0),
+    publicFetch<{ featured: ResourceArticleCard[] }>("/resources/featured", {}, 0),
   ]);
 
   return (

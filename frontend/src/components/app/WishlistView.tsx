@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiDelete, apiGet } from "@/lib/api";
 import type { WishlistItem } from "@/lib/app-types";
-import { notifyError, notifyLoading, notifySuccess } from "@/lib/notify";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import { buttonClass } from "@/components/ui/Button";
 import IconActionButton from "@/components/ui/IconActionButton";
 import Spinner from "@/components/ui/Spinner";
@@ -41,19 +41,19 @@ export default function WishlistView() {
   async function confirmRemove() {
     if (!confirmTarget || removingId) return;
     const item = confirmTarget;
+    const previousItems = items;
     setRemovingId(item.courseId);
-    const toastId = notifyLoading(`Removing "${item.course.title}"…`);
+    setConfirmTarget(null);
+    setItems((prev) => (prev ? prev.filter((x) => x.courseId !== item.courseId) : prev));
     try {
       await apiDelete(`/wishlist/${item.courseId}`);
-      setItems((prev) => (prev ? prev.filter((x) => x.courseId !== item.courseId) : prev));
-      setConfirmTarget(null);
-      notifySuccess("Removed from your wishlist.", toastId);
+      notifySuccess("Removed from your wishlist.");
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event(WISHLIST_CHANGED_EVENT));
       }
-      void load();
     } catch (err) {
-      notifyError(err instanceof Error ? err.message : "Could not remove this course.", toastId);
+      setItems(previousItems);
+      notifyError(err instanceof Error ? err.message : "Could not remove this course.");
     } finally {
       setRemovingId(null);
     }

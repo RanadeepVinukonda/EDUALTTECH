@@ -94,33 +94,42 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
         ],
       },
-      // Marketing pages are fully static. Let Cloudflare cache the HTML at the
-      // edge so even a sleeping Render service doesn't slow the first visitor.
+      // Truly static info/policy pages can safely be cached at the edge.
+      {
+        source: "/(faq|mentor|services|privacy|terms|refund-policy|contact)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      // Data-driven public pages (catalog, home, about, partners, resources, polls)
+      // must reflect CMS/Admin updates immediately.
       {
         source: "/",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, s-maxage=86400, stale-while-revalidate=604800",
+            value: "no-store, max-age=0, must-revalidate",
           },
         ],
       },
       {
-        source: "/(about|services|courses|faq|mentor|partners|polls|resources|team|privacy|terms|refund-policy|contact)",
+        source: "/(about|courses|partners|polls|resources|team)",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, s-maxage=86400, stale-while-revalidate=604800",
+            value: "no-store, max-age=0, must-revalidate",
           },
         ],
       },
-      // Public detail pages change with CMS data; keep a shorter edge TTL.
       {
         source: "/courses/:slug",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, s-maxage=300, stale-while-revalidate=3600",
+            value: "no-store, max-age=0, must-revalidate",
           },
         ],
       },
@@ -129,7 +138,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Cache-Control",
-            value: "public, s-maxage=300, stale-while-revalidate=3600",
+            value: "no-store, max-age=0, must-revalidate",
           },
         ],
       },

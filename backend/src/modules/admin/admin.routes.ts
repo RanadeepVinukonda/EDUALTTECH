@@ -17,6 +17,7 @@ router.use(requireAuth, requireRole("ADMIN"));
 // ── Stats (dashboard tiles) ────────────────────────────────────────
 
 router.get("/stats", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
   const since7d = new Date(Date.now() - 7 * 86_400_000);
 
   const [users, newUsers, activeLearners, mentors, coursesPublished, coursesDraft, coursesArchived, enrollments, revenueAgg, paymentsOk, paymentsFail, appsByStatus, unreadContact] =
@@ -55,10 +56,8 @@ router.get("/stats", async (_req, res) => {
 // ── Analytics (range-bucketed time series) ─────────────────────────
 
 router.get("/analytics", validate({ query: z.object({ range: z.enum(["7d", "30d", "90d", "12m"]).default("30d") }) }), async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
   const { range } = req.query as unknown as { range: "7d" | "30d" | "90d" | "12m" };
-  const cacheKey = `analytics:${range}`;
-  const cached = fastCache.get(cacheKey);
-  if (cached) return res.json(cached);
 
   const days = range === "7d" ? 7 : range === "30d" ? 30 : range === "90d" ? 90 : 365;
   const since = new Date(Date.now() - days * 86_400_000);
@@ -228,7 +227,6 @@ router.get("/analytics", validate({ query: z.object({ range: z.enum(["7d", "30d"
     },
   };
 
-  fastCache.set(cacheKey, payload, 60_000);
   res.json(payload);
 });
 

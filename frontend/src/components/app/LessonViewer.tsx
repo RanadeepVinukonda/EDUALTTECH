@@ -41,7 +41,7 @@ function LessonSkeleton() {
 }
 
 export default function LessonViewer({ slug, lessonId }: { slug: string; lessonId: string }) {
-  const { detail, roadmap, completed, loading, error, code, reload } = useCourseRoadmap(slug);
+  const { detail, roadmap, completed, loading, error, code, reload, markCompletedOptimistic } = useCourseRoadmap(slug);
   const [marking, setMarking] = useState(false);
 
   const flat = useMemo(() => (roadmap?.chapters ?? []).flatMap((c) => c.topics.flatMap((t) => t.lessons)), [roadmap]);
@@ -106,7 +106,7 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
       <div className="space-y-4">
         <ErrorState title="Lesson not found" message="This lesson doesn't exist or isn't available to you." />
         <div className="flex justify-center">
-          <Link href={`/dashboard/courses/${slug}/roadmap`} className={buttonClass("secondary", "sm")}>
+          <Link href={`/dashboard/courses/${slug}`} className={buttonClass("secondary", "sm")}>
             Back to roadmap
           </Link>
         </div>
@@ -121,7 +121,7 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
   if (!lesson.isPublished && !detail.access.isStaff) {
     return (
       <div className="mx-auto max-w-4xl space-y-6">
-        <Link href={`/dashboard/courses/${slug}/roadmap`} className="text-sm font-semibold text-brand-700 hover:underline">
+        <Link href={`/dashboard/courses/${slug}`} className="text-sm font-semibold text-brand-700 hover:underline">
           Back to roadmap
         </Link>
         <div className="grid place-items-center border-y border-rule bg-paper-2 px-5 py-12 text-center sm:px-10">
@@ -133,7 +133,7 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
                 ? "Project instructions for this module are being prepared by your mentor."
                 : "Your mentor will unlock this video lesson once the class or recording is ready."}
           </p>
-          <Link href={`/dashboard/courses/${slug}/roadmap`} className={buttonClass("secondary", "sm", "mt-4")}>
+          <Link href={`/dashboard/courses/${slug}`} className={buttonClass("secondary", "sm", "mt-4")}>
             Back to roadmap
           </Link>
         </div>
@@ -144,11 +144,13 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
   async function markComplete() {
     if (marking || done) return;
     setMarking(true);
+    markCompletedOptimistic(lesson.id);
     try {
       await apiPost(`/courses/lessons/${lesson.id}/complete`);
-      await reload(); // authoritative re-fetch of progress
       notifySuccess("Lesson marked complete.");
+      void reload();
     } catch (err) {
+      await reload();
       notifyError(describeError(err, "Could not save your progress."));
     } finally {
       setMarking(false);
@@ -158,7 +160,7 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-3">
       <header className="border-b border-rule pb-5">
-        <Link href={`/dashboard/courses/${slug}/roadmap`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
+        <Link href={`/dashboard/courses/${slug}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline">
           Course roadmap
         </Link>
         <p className="mt-3 flex flex-wrap items-center text-sm text-muted">

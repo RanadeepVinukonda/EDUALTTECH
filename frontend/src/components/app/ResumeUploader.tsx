@@ -25,7 +25,7 @@ export default function ResumeUploader({
   className = "",
   onSuccess,
 }: ResumeUploaderProps) {
-  const { refresh } = useAuth();
+  const { user, updateUser, refresh } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -65,15 +65,18 @@ export default function ResumeUploader({
       const data = dataUrl.slice(dataUrl.indexOf(",") + 1);
       const mimeType = file.type || (lower.endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
 
-      await apiPost<{ resumeName: string; resumeUpdatedAt: string }>("/auth/resume", {
+      const res = await apiPost<{ resumeName: string; resumeUpdatedAt: string }>("/auth/resume", {
         name: file.name,
         type: mimeType,
         data,
       });
 
-      await refresh();
+      if (user) {
+        updateUser({ ...user, resumeName: res.resumeName, resumeUpdatedAt: res.resumeUpdatedAt });
+      }
       notifySuccess("Resume uploaded successfully.");
       onSuccess?.();
+      void refresh();
     } catch (err) {
       notifyError(err instanceof Error ? err.message : "Could not upload resume.");
     } finally {
@@ -100,9 +103,12 @@ export default function ResumeUploader({
     setBusy(true);
     try {
       await apiDelete<{ ok: true }>("/auth/resume");
-      await refresh();
+      if (user) {
+        updateUser({ ...user, resumeName: null, resumeUpdatedAt: null });
+      }
       notifySuccess("Resume removed.");
       onSuccess?.();
+      void refresh();
     } catch (err) {
       notifyError(err instanceof Error ? err.message : "Could not remove resume.");
     } finally {

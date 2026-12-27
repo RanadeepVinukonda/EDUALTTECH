@@ -56,7 +56,14 @@ export default function AdminRoadmapBuilder({
   courseTitle?: string;
   embedded?: boolean;
 }) {
-  const { data, error, loading, reload } = useAsync(() => apiGet<Roadmap>(`/courses/${courseId}/roadmap`), [courseId]);
+  const { data, error, loading, reload, mutate } = useAsync(() => apiGet<Roadmap>(`/courses/${courseId}/roadmap`), [courseId]);
+
+  function onChanged(updater?: (prev: Roadmap) => Roadmap) {
+    if (updater) {
+      mutate((cur) => (cur ? updater(cur) : cur));
+    }
+    reload();
+  }
 
   return (
     <div className={embedded ? "space-y-4" : "space-y-6"}>
@@ -96,12 +103,12 @@ export default function AdminRoadmapBuilder({
                   index={i}
                   count={data.chapters.length}
                   reorderTargets={data.chapters.map((c) => c.id)}
-                  onChanged={reload}
+                  onChanged={onChanged}
                 />
               ))}
             </div>
           )}
-          <AddChapterForm courseId={courseId} onChanged={reload} />
+          <AddChapterForm courseId={courseId} onChanged={onChanged} />
         </>
       )}
     </div>
@@ -121,7 +128,7 @@ function ChapterCard({
   index: number;
   count: number;
   reorderTargets: string[];
-  onChanged: () => void;
+  onChanged: (updater?: (prev: Roadmap) => Roadmap) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,12 +137,12 @@ function ChapterCard({
   const [title, setTitle] = useState(chapter.title);
   const [summary, setSummary] = useState(chapter.summary ?? "");
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run<T>(fn: () => Promise<T>, updater?: (prev: Roadmap, result: T) => Roadmap) {
     setBusy(true);
     setError(null);
     try {
-      await fn();
-      onChanged();
+      const res = await fn();
+      onChanged(updater ? (prev) => updater(prev, res) : undefined);
     } catch (err) {
       setError(rmError(err, "Could not update the chapter."));
     } finally {
@@ -146,7 +153,13 @@ function ChapterCard({
   function reorder(dir: -1 | 1) {
     const next = move(reorderTargets, index, dir);
     if (!next) return;
-    void run(() => apiPost(`/courses/${courseId}/chapters/reorder`, { orderedIds: next }));
+    void run(
+      () => apiPost(`/courses/${courseId}/chapters/reorder`, { orderedIds: next }),
+      (prev) => ({
+        ...prev,
+        chapters: next.map((id) => prev.chapters.find((c) => c.id === id)!).filter(Boolean),
+      }),
+    );
   }
 
   return (
@@ -155,7 +168,17 @@ function ChapterCard({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => apiPatch(`/courses/chapters/${chapter.id}`, { title: title.trim(), summary: summary.trim() || null })).then(() => setEditing(false));
+            const nextTitle = title.trim();
+            const nextSummary = summary.trim() || null;
+            void run(
+              () => apiPatch(`/courses/chapters/${chapter.id}`, { title: nextTitle, summary: nextSummary }),
+              (prev) => ({
+                ...prev,
+                chapters: prev.chapters.map((c) =>
+                  c.id === chapter.id ? { ...c, title: nextTitle, summary: nextSummary } : c,
+                ),
+              }),
+            ).then(() => setEditing(false));
           }}
           className="space-y-3"
         >
@@ -202,7 +225,20 @@ function ChapterCard({
         <div role="alertdialog" aria-modal="true" aria-label="Confirm delete chapter" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
           <p className="text-sm text-red-700">Delete “{chapter.title}” and all its topics and lessons? This can’t be undone.</p>
           <div className="mt-2 flex gap-2">
-            <Button variant="danger" size="sm" autoFocus loading={busy} onClick={() => run(() => apiDelete(`/courses/chapters/${chapter.id}`))}>Delete chapter</Button>
+            <Button
+              variant="danger"
+              size="sm"
+              autoFocus
+              loading={busy}
+              onClick={() =>
+                run(
+                  () => apiDelete(`/courses/chapters/${chapter.id}`),
+                  (prev) => ({ ...prev, chapters: prev.chapters.filter((c) => c.id !== chapter.id) }),
+                )
+              }
+            >
+              Delete chapter
+            </Button>
             <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} disabled={busy}>Cancel</Button>
           </div>
         </div>
@@ -239,7 +275,7 @@ function TopicCard({
   index: number;
   count: number;
   reorderTargets: string[];
-  onChanged: () => void;
+  onChanged: (updater?: (prev: Roadmap) => Roadmap) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -248,12 +284,12 @@ function TopicCard({
   const [title, setTitle] = useState(topic.title);
   const [summary, setSummary] = useState(topic.summary ?? "");
 
-  async function run(fn: () => Promise<unknown>) {
+  async function run<T>(fn: () => Promise<T>, updater?: (prev: Roadmap, result: T) => Roadmap) {
     setBusy(true);
     setError(null);
     try {
-      await fn();
-      onChanged();
+      const res = await fn();
+      onChanged(updater ? (prev) => updater(prev, res) : undefined);
     } catch (err) {
       setError(rmError(err, "Could not update the topic."));
     } finally {
@@ -264,7 +300,17 @@ function TopicCard({
   function reorder(dir: -1 | 1) {
     const next = move(reorderTargets, index, dir);
     if (!next) return;
-    void run(() => apiPost(`/courses/chapters/${chapterId}/topics/reorder`, { orderedIds: next }));
+    void run(
+      () => apiPost(`/courses/chapters/${chapterId}/topics/reorder`, { orderedIds: next }),
+      (prev) => ({
+        ...prev,
+        chapters: prev.chapters.map((ch) =>
+          ch.id !== chapterId
+            ? ch
+            : { ...ch, topics: next.map((id) => ch.topics.find((t) => t.id === id)!).filter(Boolean) },
+        ),
+      }),
+    );
   }
 
   return (
@@ -273,7 +319,24 @@ function TopicCard({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => apiPatch(`/courses/topics/${topic.id}`, { title: title.trim(), summary: summary.trim() || null })).then(() => setEditing(false));
+            const nextTitle = title.trim();
+            const nextSummary = summary.trim() || null;
+            void run(
+              () => apiPatch(`/courses/topics/${topic.id}`, { title: nextTitle, summary: nextSummary }),
+              (prev) => ({
+                ...prev,
+                chapters: prev.chapters.map((ch) =>
+                  ch.id !== chapterId
+                    ? ch
+                    : {
+                        ...ch,
+                        topics: ch.topics.map((t) =>
+                          t.id === topic.id ? { ...t, title: nextTitle, summary: nextSummary } : t,
+                        ),
+                      },
+                ),
+              }),
+            ).then(() => setEditing(false));
           }}
           className="space-y-3"
         >
@@ -303,7 +366,25 @@ function TopicCard({
         <div role="alertdialog" aria-modal="true" aria-label="Confirm delete topic" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2">
           <p className="text-sm text-red-700">Delete “{topic.title}” and all its lessons? This can’t be undone.</p>
           <div className="mt-2 flex gap-2">
-            <Button variant="danger" size="sm" autoFocus loading={busy} onClick={() => run(() => apiDelete(`/courses/topics/${topic.id}`))}>Delete topic</Button>
+            <Button
+              variant="danger"
+              size="sm"
+              autoFocus
+              loading={busy}
+              onClick={() =>
+                run(
+                  () => apiDelete(`/courses/topics/${topic.id}`),
+                  (prev) => ({
+                    ...prev,
+                    chapters: prev.chapters.map((ch) =>
+                      ch.id !== chapterId ? ch : { ...ch, topics: ch.topics.filter((t) => t.id !== topic.id) },
+                    ),
+                  }),
+                )
+              }
+            >
+              Delete topic
+            </Button>
             <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} disabled={busy}>Cancel</Button>
           </div>
         </div>
@@ -340,7 +421,7 @@ function LessonCard({
   index: number;
   count: number;
   reorderTargets: string[];
-  onChanged: () => void;
+  onChanged: (updater?: (prev: Roadmap) => Roadmap) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -350,12 +431,29 @@ function LessonCard({
   const [textContent, setTextContent] = useState(lesson.textContent ?? "");
   const [contentUrl, setContentUrl] = useState(lesson.contentUrl ?? "");
 
-  async function run(fn: () => Promise<unknown>) {
+  function mapLesson(prev: Roadmap, update: (l: LessonRow) => LessonRow | null): Roadmap {
+    return {
+      ...prev,
+      chapters: prev.chapters.map((ch) => ({
+        ...ch,
+        topics: ch.topics.map((t) =>
+          t.id !== topicId
+            ? t
+            : {
+                ...t,
+                lessons: t.lessons.map((l) => (l.id === lesson.id ? update(l) : l)).filter((l): l is LessonRow => Boolean(l)),
+              },
+        ),
+      })),
+    };
+  }
+
+  async function run<T>(fn: () => Promise<T>, updater?: (prev: Roadmap, result: T) => Roadmap) {
     setBusy(true);
     setError(null);
     try {
-      await fn();
-      onChanged();
+      const res = await fn();
+      onChanged(updater ? (prev) => updater(prev, res) : undefined);
     } catch (err) {
       setError(rmError(err, "Could not update the lesson."));
     } finally {
@@ -366,29 +464,53 @@ function LessonCard({
   function reorder(dir: -1 | 1) {
     const next = move(reorderTargets, index, dir);
     if (!next) return;
-    void run(() => apiPost(`/courses/topics/${topicId}/lessons/reorder`, { orderedIds: next }));
+    void run(
+      () => apiPost(`/courses/topics/${topicId}/lessons/reorder`, { orderedIds: next }),
+      (prev) => ({
+        ...prev,
+        chapters: prev.chapters.map((ch) => ({
+          ...ch,
+          topics: ch.topics.map((t) =>
+            t.id !== topicId
+              ? t
+              : { ...t, lessons: next.map((id) => t.lessons.find((l) => l.id === id)!).filter(Boolean) },
+          ),
+        })),
+      }),
+    );
   }
 
   async function save(publishNow?: boolean) {
     if (title.trim().length < 2) return;
+    const trimmedTitle = title.trim();
     const trimmedText = textContent.trim();
     const trimmedUrl = contentUrl.trim();
-    await run(() =>
-      apiPatch(`/courses/lessons/${lesson.id}`, {
-        title: title.trim(),
-        textContent: trimmedText || null,
-        contentUrl: trimmedUrl || null,
-        ...(publishNow !== undefined ? { isPublished: publishNow } : {}),
-      }),
+    await run(
+      () =>
+        apiPatch<{ lesson: LessonRow }>(`/courses/lessons/${lesson.id}`, {
+          title: trimmedTitle,
+          textContent: trimmedText || null,
+          contentUrl: trimmedUrl || null,
+          ...(publishNow !== undefined ? { isPublished: publishNow } : {}),
+        }),
+      (prev, res) => mapLesson(prev, () => res.lesson),
     ).then(() => setEditing(false));
   }
 
   async function togglePublish() {
-    await run(() => apiPatch(`/courses/lessons/${lesson.id}`, { isPublished: !lesson.isPublished }));
+    const nextPublished = !lesson.isPublished;
+    await run(
+      () => apiPatch<{ lesson: LessonRow }>(`/courses/lessons/${lesson.id}`, { isPublished: nextPublished }),
+      (prev, res) => mapLesson(prev, () => res.lesson),
+    );
   }
 
   async function toggleType() {
-    await run(() => apiPatch(`/courses/lessons/${lesson.id}`, { type: NEXT_TYPE[lesson.type] }));
+    const nextType = NEXT_TYPE[lesson.type];
+    await run(
+      () => apiPatch<{ lesson: LessonRow }>(`/courses/lessons/${lesson.id}`, { type: nextType }),
+      (prev, res) => mapLesson(prev, () => res.lesson),
+    );
   }
 
   const hasContent = Boolean(lesson.hasVideo || lesson.contentUrl || (lesson.textContent ?? "").trim());
@@ -490,7 +612,20 @@ function LessonCard({
         <div role="alertdialog" aria-modal="true" aria-label="Confirm delete lesson" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2">
           <p className="text-sm text-red-700">Delete “{lesson.title}”? This can’t be undone.</p>
           <div className="mt-2 flex gap-2">
-            <Button variant="danger" size="sm" autoFocus loading={busy} onClick={() => run(() => apiDelete(`/courses/lessons/${lesson.id}`))}>Delete lesson</Button>
+            <Button
+              variant="danger"
+              size="sm"
+              autoFocus
+              loading={busy}
+              onClick={() =>
+                run(
+                  () => apiDelete(`/courses/lessons/${lesson.id}`),
+                  (prev) => mapLesson(prev, () => null),
+                )
+              }
+            >
+              Delete lesson
+            </Button>
             <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)} disabled={busy}>Cancel</Button>
           </div>
         </div>
@@ -499,7 +634,7 @@ function LessonCard({
   );
 }
 
-function AddChapterForm({ courseId, onChanged }: { courseId: string; onChanged: () => void }) {
+function AddChapterForm({ courseId, onChanged }: { courseId: string; onChanged: (updater?: (prev: Roadmap) => Roadmap) => void }) {
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -513,10 +648,13 @@ function AddChapterForm({ courseId, onChanged }: { courseId: string; onChanged: 
           setBusy(true);
           setError(null);
           try {
-            await apiPost(`/courses/${courseId}/chapters`, { title: title.trim() });
+            const res = await apiPost<{ chapter: ChapterRow }>(`/courses/${courseId}/chapters`, { title: title.trim() });
             setTitle("");
             notifySuccess("Chapter added");
-            onChanged();
+            onChanged((prev) => ({
+              ...prev,
+              chapters: [...prev.chapters, { ...res.chapter, topics: res.chapter.topics ?? [] }],
+            }));
           } catch (err) {
             setError(rmError(err, "Could not add the chapter."));
           } finally {
@@ -536,7 +674,7 @@ function AddChapterForm({ courseId, onChanged }: { courseId: string; onChanged: 
   );
 }
 
-function AddTopicForm({ chapterId, onChanged }: { chapterId: string; onChanged: () => void }) {
+function AddTopicForm({ chapterId, onChanged }: { chapterId: string; onChanged: (updater?: (prev: Roadmap) => Roadmap) => void }) {
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -550,10 +688,17 @@ function AddTopicForm({ chapterId, onChanged }: { chapterId: string; onChanged: 
         setBusy(true);
         setError(null);
         try {
-          await apiPost(`/courses/chapters/${chapterId}/topics`, { title: title.trim() });
+          const res = await apiPost<{ topic: TopicRow }>(`/courses/chapters/${chapterId}/topics`, { title: title.trim() });
           setTitle("");
           notifySuccess("Topic added");
-          onChanged();
+          onChanged((prev) => ({
+            ...prev,
+            chapters: prev.chapters.map((ch) =>
+              ch.id !== chapterId
+                ? ch
+                : { ...ch, topics: [...ch.topics, { ...res.topic, lessons: res.topic.lessons ?? [] }] },
+            ),
+          }));
         } catch (err) {
           setError(rmError(err, "Could not add the topic."));
         } finally {
@@ -572,7 +717,7 @@ function AddTopicForm({ chapterId, onChanged }: { chapterId: string; onChanged: 
   );
 }
 
-function AddLessonForm({ topicId, onChanged }: { topicId: string; onChanged: () => void }) {
+function AddLessonForm({ topicId, onChanged }: { topicId: string; onChanged: (updater?: (prev: Roadmap) => Roadmap) => void }) {
   const [title, setTitle] = useState("");
   const [type, setType] = useState<LessonType>("READING");
   const [textContent, setTextContent] = useState("");
@@ -586,7 +731,7 @@ function AddLessonForm({ topicId, onChanged }: { topicId: string; onChanged: () 
     setBusy(true);
     setError(null);
     try {
-      await apiPost(`/courses/topics/${topicId}/lessons`, {
+      const res = await apiPost<{ lesson: LessonRow }>(`/courses/topics/${topicId}/lessons`, {
         title: title.trim(),
         type,
         ...(notes ? { textContent: notes } : {}),
@@ -596,7 +741,15 @@ function AddLessonForm({ topicId, onChanged }: { topicId: string; onChanged: () 
       setTextContent("");
       setType("READING");
       notifySuccess(notes ? "Lesson added & unlocked" : "Lesson outline added (draft)");
-      onChanged();
+      onChanged((prev) => ({
+        ...prev,
+        chapters: prev.chapters.map((ch) => ({
+          ...ch,
+          topics: ch.topics.map((t) =>
+            t.id !== topicId ? t : { ...t, lessons: [...t.lessons, res.lesson] },
+          ),
+        })),
+      }));
     } catch (err) {
       setError(rmError(err, "Could not add the lesson."));
     } finally {

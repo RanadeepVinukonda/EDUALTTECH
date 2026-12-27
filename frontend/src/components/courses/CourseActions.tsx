@@ -16,7 +16,7 @@ import { api, apiPost, ApiError } from "@/lib/api";
 import { getSupabase } from "@/lib/supabase";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { notifyError, notifyLoading, notifySuccess } from "@/lib/notify";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import { WISHLIST_CHANGED_EVENT } from "@/components/app/WishlistView";
 import { trackEvent } from "@/lib/analytics";
 import type { Me } from "@/lib/app-types";
@@ -164,22 +164,22 @@ export default function CourseActions({
       router.push(loginHref);
       return;
     }
-    const next = !wishlist;
+    const previous = wishlist;
+    const next = !previous;
+    setWishlist(next);
     setWishPending(true);
     setError(null);
-    const toastId = notifyLoading(next ? "Adding to wishlist…" : "Removing from wishlist…");
     try {
       if (!next) await api(`/wishlist/${courseId}`, { method: "DELETE" });
       else await api(`/wishlist/${courseId}`, { method: "POST" });
-      setWishlist(next);
-      notifySuccess(next ? "Added to your wishlist." : "Removed from your wishlist.", toastId);
+      notifySuccess(next ? "Added to your wishlist." : "Removed from your wishlist.");
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event(WISHLIST_CHANGED_EVENT));
       }
-      router.refresh();
     } catch (e) {
+      setWishlist(previous);
       const msg = e instanceof ApiError ? e.message : "Could not update your wishlist.";
-      notifyError(msg, toastId);
+      notifyError(msg);
       setError(msg);
     } finally {
       setWishPending(false);

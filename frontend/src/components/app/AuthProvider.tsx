@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { apiGet, SESSION_EXPIRED_EVENT } from "@/lib/api";
+import { apiGet, clearApiCache, SESSION_EXPIRED_EVENT } from "@/lib/api";
 import { getSupabase } from "@/lib/supabase";
 import { safeNext } from "@/lib/auth";
 import type { Me, Membership, MyCourses } from "@/lib/app-types";
@@ -63,14 +63,13 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       return;
     }
     try {
-      const { user: me } = await apiGet<{ user: Me }>("/auth/me");
+      const [meRes, mineRes] = await Promise.all([
+        apiGet<{ user: Me }>("/auth/me"),
+        apiGet<MyCourses>("/courses/mine").catch(() => null),
+      ]);
       signingOut.current = false;
-      setUser(me);
-      try {
-        setMemberships(buildMemberships(await apiGet<MyCourses>("/courses/mine")));
-      } catch {
-        setMemberships(new Map());
-      }
+      setUser(meRes.user);
+      setMemberships(mineRes ? buildMemberships(mineRes) : new Map());
     } catch {
       setUser(null);
       setMemberships(new Map());
@@ -118,6 +117,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
 
   const signOut = useCallback(async () => {
     signingOut.current = true;
+    clearApiCache();
     await getSupabase().auth.signOut();
     setUser(null);
     setMemberships(new Map());

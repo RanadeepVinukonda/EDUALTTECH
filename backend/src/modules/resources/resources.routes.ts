@@ -19,11 +19,7 @@ const slugify = (s: string) =>
 // ────────────────────────────────────────────────────────────────────
 
 router.get("/categories", async (_req, res) => {
-  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
-
-  const cacheKey = "resources:categories";
-  const cached = fastCache.get(cacheKey);
-  if (cached) return res.json(cached);
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
 
   const categories = await prisma.resourceCategory.findMany({
     orderBy: { order: "asc" },
@@ -33,7 +29,7 @@ router.get("/categories", async (_req, res) => {
     },
   });
 
-  const payload = {
+  res.json({
     success: true,
     data: {
       categories: categories.map((c) => ({
@@ -41,17 +37,11 @@ router.get("/categories", async (_req, res) => {
         articleCount: c._count.articles,
       })),
     },
-  };
-  fastCache.set(cacheKey, payload, 300_000);
-  res.json(payload);
+  });
 });
 
 router.get("/learning-path", async (_req, res) => {
-  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
-
-  const cacheKey = "resources:learning-path";
-  const cached = fastCache.get(cacheKey);
-  if (cached) return res.json(cached);
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
 
   const categories = await prisma.resourceCategory.findMany({
     where: {
@@ -104,13 +94,12 @@ router.get("/learning-path", async (_req, res) => {
     },
   });
 
-  const payload = { success: true, data: { categories } };
-  fastCache.set(cacheKey, payload, 300_000);
-  res.json(payload);
+  res.json({ success: true, data: { categories } });
 });
 
 // Public catalog endpoint for header navigation and category dropdowns
 router.get("/catalog", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
   const articles = await prisma.resourceArticle.findMany({
     where: {
       isPublished: true,
@@ -142,6 +131,7 @@ router.get("/catalog", async (_req, res) => {
 
 // Public featured articles endpoint
 router.get("/featured", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
   const featured = await prisma.resourceArticle.findMany({
     where: {
       isPublished: true,

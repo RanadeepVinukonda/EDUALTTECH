@@ -814,41 +814,36 @@
   cursor: not-allowed;
 }
 
-.edu-loader-word {
-  position: relative;
-  display: inline-block;
-  color: color-mix(in oklab, var(--color-ink) 20%, transparent);
-  letter-spacing: -0.025em;
+.edu-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 10px);
+  gap: 8px;
 }
 
-.edu-loader-word::after {
-  content: "EduAltTech";
-  position: absolute;
-  inset: 0 auto 0 0;
-  color: var(--color-ink-950);
-  overflow: hidden;
-  white-space: nowrap;
-  border-right: 2px solid var(--color-brand-600);
-  animation: edu-word-sweep 1.9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+.edu-matrix-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background-color: #e2e8f0;
+  animation: edu-matrix-wave 1.45s ease-in-out infinite;
 }
 
-@keyframes edu-word-sweep {
-  0% {
-    width: 0%;
+@keyframes edu-matrix-wave {
+  0%, 100% {
+    transform: scale(0.78);
+    background-color: #e2e8f0;
   }
   50% {
-    width: 100%;
-  }
-  100% {
-    width: 0%;
+    transform: scale(1.15);
+    background-color: var(--color-brand-600);
+    box-shadow: 0 0 8px color-mix(in oklab, var(--color-brand-600) 24%, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .edu-loader-word::after {
+  .edu-matrix-cell {
     animation: none;
-    width: 100%;
-    border-right: none;
+    background-color: color-mix(in oklab, var(--color-brand-600) 55%, #e2e8f0);
   }
 }
 

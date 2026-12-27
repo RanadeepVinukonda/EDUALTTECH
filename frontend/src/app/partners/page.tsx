@@ -25,10 +25,12 @@ export const metadata: Metadata = buildPageMetadata({
   ]),
 });
 
+export const dynamic = "force-dynamic";
+
 export default async function PartnersPage() {
   const [base, orgs] = await Promise.all([
     siteUrl(),
-    publicFetch<{ items: OrganizationItem[] }>("/cms/public/organizations"),
+    publicFetch<{ items: OrganizationItem[] }>("/cms/public/organizations", {}, 0),
   ]);
   const items = orgs?.items ?? [];
   const failed = orgs === null;

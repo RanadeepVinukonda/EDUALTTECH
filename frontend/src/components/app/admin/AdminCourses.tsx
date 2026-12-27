@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ApiError, apiGet, apiPatch } from "@/lib/api";
 import type { AdminCourseSummary } from "@/lib/app-types";
 import { formatMoney } from "@/lib/format";
-import { notifyError, notifyLoading, notifySuccess } from "@/lib/notify";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import Button, { buttonClass } from "@/components/ui/Button";
 
 import ErrorState from "@/components/ui/ErrorState";
@@ -228,16 +228,15 @@ function CourseRow({
   const [confirm, setConfirm] = useState<null | { status: "PUBLISHED" | "DRAFT" | "ARCHIVED"; label: string; detail: string }>(null);
 
   async function apply(next: "PUBLISHED" | "DRAFT" | "ARCHIVED") {
+    setConfirm(null);
     setBusy(true);
     onUpdating(next);
-    const toastId = notifyLoading(`Moving "${course.title}" to ${next.toLowerCase()}…`);
     try {
       await apiPatch(`/courses/${course.id}`, { status: next });
-      notifySuccess(`"${course.title}" moved to ${next.toLowerCase()}`, toastId);
-      setConfirm(null);
+      notifySuccess(`"${course.title}" moved to ${next.toLowerCase()}`);
       onChanged(next);
     } catch (err) {
-      notifyError(courseError(err, "Could not update the course."), toastId);
+      notifyError(courseError(err, "Could not update the course."));
     } finally {
       onUpdating(null);
       setBusy(false);

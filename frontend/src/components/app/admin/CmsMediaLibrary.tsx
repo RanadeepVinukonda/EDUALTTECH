@@ -52,13 +52,17 @@ export default function CmsMediaLibrary() {
 
   async function confirmDelete() {
     if (!deleting) return;
+    const target = deleting;
+    const prev = items.data;
+    setDeleting(null);
+    items.mutate((cur) => (cur ? { assets: cur.assets.filter((a) => a.id !== target.id) } : cur));
     setDeleteBusy(true);
     try {
-      await apiDelete(`/cms/admin/media/${deleting.id}`);
+      await apiDelete(`/cms/admin/media/${target.id}`);
       notifySuccess("Asset removed");
-      setDeleting(null);
       items.reload();
     } catch (e) {
+      if (prev) items.mutate(prev);
       notifyError(cmsError(e, "Could not remove the asset"));
     } finally {
       setDeleteBusy(false);

@@ -15,8 +15,10 @@ import type { ResourceArticleDetailResponse } from "@/lib/types";
 import LinkButton from "@/components/ui/LinkButton";
 import ResourceArticleReader from "@/components/resources/ResourceArticleReader";
 
+export const dynamic = "force-dynamic";
+
 const loadArticle = cache((slug: string) =>
-  publicFetchStrict<ResourceArticleDetailResponse>(`/resources/article/${slug}`, {}, 120),
+  publicFetchStrict<ResourceArticleDetailResponse>(`/resources/article/${slug}`, {}, 0),
 );
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {

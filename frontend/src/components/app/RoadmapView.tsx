@@ -71,23 +71,20 @@ export default function RoadmapView({ slug }: { slug: string }) {
 
   const courseSlug = detail.course.slug;
   const lessonHref = (lessonId: string) => `/dashboard/courses/${courseSlug}/lessons/${lessonId}`;
+  const isLearner = detail.myParticipation?.role === "LEARNER";
+  const assignedMentor = detail.myParticipation?.mentorUserId
+    ? detail.course.mentors.find((m) => m.user.id === detail.myParticipation?.mentorUserId)?.user ?? null
+    : null;
 
   return (
     <div className="space-y-8">
-      <Link
-        href={`/dashboard/courses/${courseSlug}`}
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-accent"
-      >
-        Back to course overview
-      </Link>
-
       <section className="border-y border-rule bg-paper px-5 py-7 sm:px-8 sm:py-9">
         <div className="min-w-0 max-w-3xl">
           <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">{detail.course.title}</h1>
           {detail.course.description && (
             <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{detail.course.description}</p>
           )}
-          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-2">
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-2">
             <span>Category: {detail.course.category}</span>
             <span className="inline-flex items-center gap-1.5">
               <Subject fontSize="small" aria-hidden /> {roadmap.chapters.length} chapters
@@ -98,6 +95,18 @@ export default function RoadmapView({ slug }: { slug: string }) {
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle fontSize="small" aria-hidden /> {doneCount} completed
             </span>
+            {isLearner && (
+              <span>
+                {assignedMentor
+                  ? `1:1 Mentor: ${assignedMentor.firstName} ${assignedMentor.lastName}`
+                  : "1:1 Mentor: assignment pending"}
+              </span>
+            )}
+            {isLearner && assignedMentor && (
+              <Link href="/dashboard/messages" className="font-semibold text-accent hover:underline">
+                Message mentor
+              </Link>
+            )}
           </div>
         </div>
       </section>
@@ -259,8 +268,8 @@ export default function RoadmapView({ slug }: { slug: string }) {
             Continue learning <ArrowForward fontSize="small" aria-hidden />
           </Link>
         ) : (
-          <Link href={`/dashboard/courses/${courseSlug}`} className={buttonClass("secondary", "md", "w-full shrink-0 sm:w-auto")}>
-            Review course
+          <Link href={`/courses/${courseSlug}`} className={buttonClass("secondary", "md", "w-full shrink-0 sm:w-auto")}>
+            View course details
           </Link>
         )}
       </section>

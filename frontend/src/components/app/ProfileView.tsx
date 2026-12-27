@@ -28,7 +28,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default function ProfileView({ embedded = false }: { embedded?: boolean } = {}) {
-  const { user, loading, refresh } = useAuth();
+  const { user, loading, updateUser, refresh } = useAuth();
   const [editing, setEditing] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -69,7 +69,7 @@ export default function ProfileView({ embedded = false }: { embedded?: boolean }
     }
     setSaving(true);
     try {
-      await apiPatch<{ user: Me }>("/auth/me", {
+      const res = await apiPatch<{ user: Me }>("/auth/me", {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         username: cleanUsername,
@@ -78,9 +78,10 @@ export default function ProfileView({ embedded = false }: { embedded?: boolean }
         experience: experience.trim() ? experience.trim() : null,
         dateOfBirth: dateOfBirth ? new Date(dateOfBirth).toISOString() : null,
       });
-      await refresh();
+      updateUser(res.user);
       notifySuccess("Profile updated.");
       setEditing(false);
+      void refresh();
     } catch (err) {
       if (err instanceof ApiError && err.code === "USERNAME_TAKEN") {
         markTaken("That username is already taken. Try another.");

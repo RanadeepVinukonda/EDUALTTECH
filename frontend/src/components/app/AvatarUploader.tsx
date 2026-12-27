@@ -10,9 +10,10 @@ import Button from "@/components/ui/Button";
 const MAX_BYTES = 2 * 1024 * 1024;
 
 export default function AvatarUploader({ avatarUrl, firstName, lastName }: { avatarUrl: string | null; firstName: string; lastName: string }) {
-  const { refresh } = useAuth();
+  const { user, updateUser, refresh } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -27,6 +28,8 @@ export default function AvatarUploader({ avatarUrl, firstName, lastName }: { ava
       return;
     }
 
+    const objectUrl = URL.createObjectURL(file);
+    setPreviewUrl(objectUrl);
     setBusy(true);
     try {
       const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -36,21 +39,29 @@ export default function AvatarUploader({ avatarUrl, firstName, lastName }: { ava
         reader.readAsDataURL(file);
       });
       const data = dataUrl.slice(dataUrl.indexOf(",") + 1);
-      await apiPost<{ avatarUrl: string }>("/auth/avatar", { name: file.name, type: file.type, data });
-      await refresh();
+      const res = await apiPost<{ avatarUrl: string }>("/auth/avatar", { name: file.name, type: file.type, data });
+      if (user) {
+        updateUser({ ...user, avatarUrl: res.avatarUrl });
+      }
+      setPreviewUrl(null);
       notifySuccess("Profile photo updated.");
+      void refresh();
     } catch (err) {
+      setPreviewUrl(null);
       notifyError(err instanceof Error ? err.message : "Could not upload the photo.");
     } finally {
+      URL.revokeObjectURL(objectUrl);
       setBusy(false);
     }
   }
 
+  const displayUrl = previewUrl ?? avatarUrl;
+
   return (
     <div className="flex items-center gap-4">
-      {avatarUrl ? (
+      {displayUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={avatarUrl} alt="" className="h-20 w-20 rounded-full object-cover" />
+        <img src={displayUrl} alt="" className="h-20 w-20 rounded-full object-cover" />
       ) : (
         <span className="grid h-20 w-20 place-items-center rounded-full bg-brand-50 font-display text-xl font-semibold text-brand-700">
           {initials(firstName, lastName)}
