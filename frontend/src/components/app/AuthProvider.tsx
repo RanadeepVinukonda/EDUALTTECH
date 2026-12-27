@@ -12,6 +12,7 @@ interface AuthValue {
   loading: boolean;
   memberships: Map<string, Membership>;
   refresh: () => Promise<void>;
+  updateUser: (user: Me) => void;
   signOut: () => Promise<void>;
   isSigningOut: () => boolean;
 }
@@ -109,6 +110,12 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, [router, pathname]);
 
+  const updateUser = useCallback((nextUser: Me) => {
+    signingOut.current = false;
+    setUser(nextUser);
+    setLoading(false);
+  }, []);
+
   const signOut = useCallback(async () => {
     signingOut.current = true;
     await getSupabase().auth.signOut();
@@ -119,7 +126,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const isSigningOut = useCallback(() => signingOut.current, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, memberships, refresh: load, signOut, isSigningOut }}>
+    <AuthContext.Provider value={{ user, loading, memberships, refresh: load, updateUser, signOut, isSigningOut }}>
       {children}
     </AuthContext.Provider>
   );

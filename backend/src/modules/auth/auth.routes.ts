@@ -6,11 +6,12 @@ import { supabaseAdmin, invalidateCachedToken } from "../../lib/supabase.js";
 import { uploadPublic, uploadPrivate, signedUrl, removePrivate, assertUploadable, assertPublicImage, contentTypeFor } from "../../lib/storage.js";
 import { sendEmail, layout } from "../../lib/email.js";
 import { audit } from "../../lib/audit.js";
-import { requireAuth } from "../../middlewares/auth.js";
+import { requireAuth, optionalAuth } from "../../middlewares/auth.js";
 import { authLimiter, codeLimiter, passwordResetLimiter } from "../../middlewares/rate-limit.js";
 import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { logger } from "../../utils/logger.js";
+import { bloomMightContainUsername, getUsernameBloomPayload, invalidateUsernameBloom } from "../../lib/username-bloom.js";
 import { sendEmailCode, verifyEmailCode, hasVerifiedCode, consumeCodes } from "./auth.service.js";
 
 const router = Router();
@@ -323,6 +324,34 @@ const usernameSchema = z
   .max(30, "At most 30 characters")
   .regex(/^[a-zA-Z0-9_.]+$/, "Letters, numbers, underscores and dots only");
 
+router.get("/username-bloom", optionalAuth, async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  const payload = await getUsernameBloomPayload(prisma);
+  res.json({ success: true, data: payload });
+});
+
+router.get(
+  "/username-available",
+  optionalAuth,
+  validate({ query: z.object({ username: usernameSchema }) }),
+  async (req, res) => {
+    res.setHeader("Cache-Control", "no-store, max-age=0");
+    const { username } = req.query as unknown as { username: string };
+    const mightExist = await bloomMightContainUsername(prisma, username);
+    if (!mightExist) {
+      return res.json({ success: true, data: { available: true, checkedBy: "bloom" } });
+    }
+    const taken = await prisma.user.findFirst({
+      where: {
+        username: { equals: username, mode: "insensitive" },
+        ...(req.user ? { NOT: { id: req.user.id } } : {}),
+      },
+      select: { id: true },
+    });
+    res.json({ success: true, data: { available: !taken, checkedBy: "db" } });
+  },
+);
+
 const profileSchema = z.object({
   firstName: z.string().trim().min(1).max(80).optional(),
   lastName: z.string().trim().min(1).max(80).optional(),
@@ -351,6 +380,16 @@ const profileSchema = z.object({
 
 router.patch("/me", requireAuth, validate({ body: profileSchema }), async (req, res) => {
   const patch = body<Record<string, unknown>>(req);
+  const existing = await prisma.user.findUnique({
+    where: { id: req.user!.id },
+    select: { username: true },
+  });
+  if (patch.onboardingDone === true) {
+    const nextUsername = typeof patch.username === "string" ? patch.username : existing?.username;
+    if (!nextUsername) {
+      throw ApiError.badRequest("Choose a username before finishing onboarding.", "USERNAME_REQUIRED");
+    }
+  }
   if (typeof patch.username === "string") {
     const taken = await prisma.user.findFirst({
       where: { username: { equals: patch.username, mode: "insensitive" }, NOT: { id: req.user!.id } },
@@ -359,6 +398,9 @@ router.patch("/me", requireAuth, validate({ body: profileSchema }), async (req, 
     if (taken) throw ApiError.conflict("That username is taken. Try another.", "USERNAME_TAKEN");
   }
   const user = await prisma.user.update({ where: { id: req.user!.id }, data: patch });
+  if (patch.username !== undefined) {
+    invalidateUsernameBloom();
+  }
   res.json({ success: true, data: { user: shape(user) } });
 });
 

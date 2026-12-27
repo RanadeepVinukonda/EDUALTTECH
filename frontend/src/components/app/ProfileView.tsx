@@ -10,6 +10,7 @@ import AvatarUploader from "./AvatarUploader";
 import ResumeUploader from "./ResumeUploader";
 import LearningProfileCard from "./LearningProfileCard";
 import { notifyError, notifySuccess } from "@/lib/notify";
+import { useUsernameAvailability } from "@/lib/username-bloom";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import Button from "@/components/ui/Button";
@@ -37,6 +38,7 @@ export default function ProfileView({ embedded = false }: { embedded?: boolean }
   const [experience, setExperience] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [saving, setSaving] = useState(false);
+  const { check: usernameCheck, markTaken } = useUsernameAvailability(username, user?.username);
 
   useEffect(() => {
     if (!user) return;
@@ -56,12 +58,21 @@ export default function ProfileView({ embedded = false }: { embedded?: boolean }
       notifyError("First and last name are required.");
       return;
     }
+    const cleanUsername = username.trim().toLowerCase();
+    if (!/^[a-zA-Z0-9_.]{3,30}$/.test(cleanUsername)) {
+      notifyError("Username must be 3–30 characters (letters, numbers, _ and . only).");
+      return;
+    }
+    if (usernameCheck.status === "taken") {
+      notifyError("That username is already taken. Try another.");
+      return;
+    }
     setSaving(true);
     try {
       await apiPatch<{ user: Me }>("/auth/me", {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        username: username.trim() ? username.trim() : null,
+        username: cleanUsername,
         mobile: mobile.trim() ? mobile.trim() : null,
         bio: bio.trim() ? bio.trim() : null,
         experience: experience.trim() ? experience.trim() : null,
@@ -72,6 +83,7 @@ export default function ProfileView({ embedded = false }: { embedded?: boolean }
       setEditing(false);
     } catch (err) {
       if (err instanceof ApiError && err.code === "USERNAME_TAKEN") {
+        markTaken("That username is already taken. Try another.");
         notifyError("That username is already taken. Try another.");
       } else {
         notifyError(err instanceof Error ? err.message : "Could not save your profile.");
@@ -138,15 +150,31 @@ export default function ProfileView({ embedded = false }: { embedded?: boolean }
             </div>
             <div>
               <label htmlFor="pf-username" className="mb-1 block text-sm font-semibold text-ink-700">
-                Username (optional)
+                Username <span className="text-danger">*</span>
               </label>
               <Input
                 id="pf-username"
+                required
                 value={username}
                 maxLength={30}
+                error={usernameCheck.status === "taken" || usernameCheck.status === "invalid"}
                 placeholder="e.g. rohan_v"
                 onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ""))}
               />
+              {username.trim() && (
+                <p
+                  className={cn(
+                    "mt-1 text-xs font-medium",
+                    usernameCheck.status === "taken" || usernameCheck.status === "invalid"
+                      ? "text-danger"
+                      : usernameCheck.status === "available"
+                        ? "text-brand-700"
+                        : "text-muted",
+                  )}
+                >
+                  {usernameCheck.message}
+                </p>
+              )}
             </div>
             <div>
               <label htmlFor="pf-mobile" className="mb-1 block text-sm font-semibold text-ink-700">
