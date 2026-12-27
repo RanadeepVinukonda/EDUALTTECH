@@ -2,41 +2,25 @@
 
 import { useState } from "react";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
-import type { OrganizationRow, OrganizationType } from "@/lib/app-types";
+import type { OrganizationRow } from "@/lib/app-types";
 import { formatDate } from "@/lib/format";
 import { notifySuccess, notifyError } from "@/lib/notify";
 import Button from "@/components/ui/Button";
 import { DeleteButton } from "@/components/ui/IconActionButton";
 import Input from "@/components/ui/Input";
-import Select from "@/components/ui/Select";
 import Search from "@mui/icons-material/Search";
 import Business from "@mui/icons-material/Business";
-import Category from "@mui/icons-material/Category";
 import LinkIcon from "@mui/icons-material/Link";
-import MailOutlined from "@mui/icons-material/MailOutlined";
 import Checkbox from "@/components/ui/Checkbox";
 import ErrorState from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
 import PartnerMarqueeTrack from "@/components/landing/PartnerMarqueeTrack";
-import { AdminHeader, ConfirmDialog, FilterSelect, Panel, Skeleton, StatusPill, useAsync } from "./admin-ui";
+import { AdminHeader, ConfirmDialog, Panel, Skeleton, StatusPill, useAsync } from "./admin-ui";
 import { CmsDialog, Field, MediaPicker, MediaReference, MediaUploadButton, cmsError } from "./cms-ui";
-
-const TYPES: OrganizationType[] = ["SCHOOL", "PARTNER", "FRANCHISE", "NGO", "OTHER"];
-
-const TYPE_LABEL: Record<OrganizationType, string> = {
-  SCHOOL: "School",
-  PARTNER: "Partner",
-  FRANCHISE: "Franchise",
-  NGO: "NGO",
-  OTHER: "Other",
-};
-
-const TYPE_FILTER = [{ value: "", label: "All types" }, ...TYPES.map((t) => ({ value: t, label: TYPE_LABEL[t] }))];
 
 export default function CmsOrganizations() {
   const items = useAsync(() => apiGet<{ items: OrganizationRow[] }>("/cms/admin/organizations"), []);
   const [q, setQ] = useState("");
-  const [type, setType] = useState("");
   const [editing, setEditing] = useState<OrganizationRow | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<OrganizationRow | null>(null);
@@ -44,7 +28,7 @@ export default function CmsOrganizations() {
 
   const query = q.trim().toLowerCase();
   const list = (items.data?.items ?? []).filter(
-    (o) => (!type || o.type === type) && (!query || `${o.name} ${o.summary ?? ""}`.toLowerCase().includes(query)),
+    (o) => !query || o.name.toLowerCase().includes(query),
   );
   const marqueePreviewLogos = (items.data?.items ?? [])
     .filter((o) => o.isPublished && Boolean(o.logoUrl))
@@ -55,11 +39,11 @@ export default function CmsOrganizations() {
     setDeleteBusy(true);
     try {
       await apiDelete(`/cms/admin/organizations/${deleting.id}`);
-      notifySuccess("Organization deleted");
+      notifySuccess("School removed");
       setDeleting(null);
       items.reload();
     } catch (e) {
-      notifyError(cmsError(e, "Could not delete the organization"));
+      notifyError(cmsError(e, "Could not delete the school"));
     } finally {
       setDeleteBusy(false);
     }
@@ -68,11 +52,11 @@ export default function CmsOrganizations() {
   return (
     <div className="space-y-6">
       <AdminHeader
-        title="Partners & Organizations"
-        description="Published partner logos appear live on the Home page scrolling marquee and Partners directory."
+        title="Partner Schools"
+        description="Published school logos appear live on the Home page scrolling marquee and Partner Schools directory."
         actions={
           <Button size="sm" onClick={() => setCreating(true)}>
-            New organization
+            New school
           </Button>
         }
       />
@@ -80,7 +64,7 @@ export default function CmsOrganizations() {
       {/* Live Home Page Marquee Preview */}
       <Panel
         title="Home Page Logo Strip Preview"
-        description="Exact preview of how published partner logos appear scrolling on the public Home page."
+        description="Exact preview of how published school logos appear scrolling on the public Home page."
       >
         {marqueePreviewLogos.length > 0 ? (
           <div className="rounded-xl border border-rule bg-paper px-4 py-3">
@@ -88,27 +72,24 @@ export default function CmsOrganizations() {
           </div>
         ) : (
           <p className="text-sm text-slate-500">
-            No published organization logos uploaded yet. Add logos below to preview the live marquee.
+            No published school logos uploaded yet. Add school logos below to preview the live marquee.
           </p>
         )}
       </Panel>
 
       <Panel
-        title="Organizations"
-        description="Search and type filter apply to the loaded list; the server returns all organizations sorted by name."
+        title="Schools"
+        description="Search partner schools by name. All partner organizations are schools."
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect id="org-type" label="Type" value={type} onChange={setType} options={TYPE_FILTER} icon={<Business fontSize="inherit" />} />
-            <div className="w-48">
-              <Input
-                type="search"
-                value={q}
-                icon={<Search fontSize="small" />}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search…"
-                aria-label="Search organizations"
-              />
-            </div>
+          <div className="w-56">
+            <Input
+              type="search"
+              value={q}
+              icon={<Search fontSize="small" />}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search schools…"
+              aria-label="Search partner schools"
+            />
           </div>
         }
       >
@@ -125,10 +106,8 @@ export default function CmsOrganizations() {
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="text-xs text-slate-500">
                 <tr>
-                  <th scope="col" className="px-2 py-2 font-semibold">Name</th>
-                  <th scope="col" className="px-2 py-2 font-semibold">Type</th>
+                  <th scope="col" className="px-2 py-2 font-semibold">School</th>
                   <th scope="col" className="px-2 py-2 font-semibold">Website</th>
-                  <th scope="col" className="px-2 py-2 font-semibold">Linked</th>
                   <th scope="col" className="px-2 py-2 font-semibold">Status</th>
                   <th scope="col" className="px-2 py-2 font-semibold">Updated</th>
                   <th className="px-2 py-2" />
@@ -150,19 +129,11 @@ export default function CmsOrganizations() {
                         <span className="font-semibold text-ink-900">{o.name}</span>
                       </div>
                     </td>
-                    <td className="px-2 py-3"><StatusPill tone="neutral">{TYPE_LABEL[o.type]}</StatusPill></td>
                     <td className="px-2 py-3 text-slate-600">
                       {o.websiteUrl ? (
                         <a href={o.websiteUrl} target="_blank" rel="noopener noreferrer" className="break-all text-brand-700 hover:underline">
                           {host(o.websiteUrl)}
                         </a>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-2 py-3 text-slate-600">
-                      {o._count ? (
-                        <span className="tabular-nums">{`${o._count.members} members · ${o._count.workItems} work · ${o._count.programs} programs`}</span>
                       ) : (
                         "—"
                       )}
@@ -184,16 +155,15 @@ export default function CmsOrganizations() {
           </div>
         ) : (
           <EmptyState
-            title={query || type ? "No organizations match" : "No organizations yet"}
-            description="Add partners and schools to list them on the public Partners page."
-            action={<Button size="sm" onClick={() => setCreating(true)}>New organization</Button>}
+            title={query ? "No schools match" : "No partner schools yet"}
+            description="Add partner schools to list them on the Home page logo strip and Partner Schools directory."
+            action={<Button size="sm" onClick={() => setCreating(true)}>New school</Button>}
           />
         )}
       </Panel>
 
       <p className="text-sm text-slate-500">
-        Organizations are sorted by name server-side; there is no manual ordering endpoint. Deleting an organization
-        detaches its work items and programs (they are kept, with the organization cleared).
+        Schools are sorted by name server-side. Deleting a school detaches any linked work items.
       </p>
 
       {(creating || editing) && (
@@ -213,7 +183,7 @@ export default function CmsOrganizations() {
 
       <ConfirmDialog
         open={deleting !== null}
-        title="Delete organization"
+        title="Delete partner school"
         confirmLabel="Delete"
         tone="danger"
         busy={deleteBusy}
@@ -221,8 +191,7 @@ export default function CmsOrganizations() {
         onConfirm={confirmDelete}
       >
         <p>
-          Delete <strong>{deleting?.name}</strong>? This cannot be undone. Linked work items and programs remain but lose
-          their organization link.
+          Delete <strong>{deleting?.name}</strong>? This cannot be undone.
         </p>
       </ConfirmDialog>
     </div>
@@ -232,33 +201,23 @@ export default function CmsOrganizations() {
 function OrgEditor({ item, onClose, onSaved }: { item: OrganizationRow | null; onClose: () => void; onSaved: () => void }) {
   const isEdit = item !== null;
   const [name, setName] = useState(item?.name ?? "");
-  const [type, setType] = useState<OrganizationType>(item?.type ?? "PARTNER");
-  const [summary, setSummary] = useState(item?.summary ?? "");
-  const [description, setDescription] = useState(item?.description ?? "");
   const [logoUrl, setLogoUrl] = useState(item?.logoUrl ?? "");
   const [websiteUrl, setWebsiteUrl] = useState(item?.websiteUrl ?? "");
-  const [contactEmail, setContactEmail] = useState(item?.contactEmail ?? "");
-  const [isPublished, setIsPublished] = useState(item?.isPublished ?? false);
+  const [isPublished, setIsPublished] = useState(item?.isPublished ?? true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
 
   const nameInvalid = name.trim().length < 2 || name.trim().length > 160;
-  const summaryInvalid = summary.trim().length > 600;
   const logoInvalid = logoUrl.trim().length > 0 && !isUrl(logoUrl.trim());
   const siteInvalid = websiteUrl.trim().length > 0 && !isUrl(websiteUrl.trim());
-  const emailInvalid = contactEmail.trim().length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim());
-  const formValid = !nameInvalid && !summaryInvalid && !logoInvalid && !siteInvalid && !emailInvalid;
+  const formValid = !nameInvalid && !logoInvalid && !siteInvalid;
 
   const dirty =
     name !== (item?.name ?? "") ||
-    type !== (item?.type ?? "PARTNER") ||
-    summary !== (item?.summary ?? "") ||
-    description !== (item?.description ?? "") ||
     logoUrl !== (item?.logoUrl ?? "") ||
     websiteUrl !== (item?.websiteUrl ?? "") ||
-    contactEmail !== (item?.contactEmail ?? "") ||
-    isPublished !== (item?.isPublished ?? false);
+    isPublished !== (item?.isPublished ?? true);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -267,21 +226,21 @@ function OrgEditor({ item, onClose, onSaved }: { item: OrganizationRow | null; o
     setError(null);
     const payload = {
       name: name.trim(),
-      type,
-      summary: summary.trim() || null,
-      description: description.trim() || null,
+      type: "SCHOOL" as const,
+      summary: null,
+      description: null,
       logoUrl: logoUrl.trim() || null,
       websiteUrl: websiteUrl.trim() || null,
-      contactEmail: contactEmail.trim() || null,
+      contactEmail: null,
       isPublished,
     };
     try {
       if (isEdit) await apiPatch(`/cms/admin/organizations/${item!.id}`, payload);
       else await apiPost("/cms/admin/organizations", payload);
-      notifySuccess(isEdit ? "Organization saved" : "Organization created");
+      notifySuccess(isEdit ? "School saved" : "School created");
       onSaved();
     } catch (err) {
-      setError(cmsError(err, "Could not save the organization."));
+      setError(cmsError(err, "Could not save the school."));
     } finally {
       setSaving(false);
     }
@@ -290,8 +249,8 @@ function OrgEditor({ item, onClose, onSaved }: { item: OrganizationRow | null; o
   return (
     <CmsDialog
       open
-      title={isEdit ? "Edit organization" : "New organization"}
-      description={isEdit ? `Slug: ${item!.slug}` : "A URL slug is generated from the name on save."}
+      title={isEdit ? "Edit partner school" : "New partner school"}
+      description={isEdit ? `Slug: ${item!.slug}` : "A URL slug is generated from the school name on save."}
       busy={saving}
       onClose={onClose}
       footer={
@@ -305,42 +264,8 @@ function OrgEditor({ item, onClose, onSaved }: { item: OrganizationRow | null; o
     >
       <form id="org-form" onSubmit={submit} noValidate className="space-y-4">
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name" htmlFor="o-name" required>
-            <Input id="o-name" value={name} icon={<Business fontSize="small" />} onChange={(e) => setName(e.target.value)} maxLength={160} error={name.length > 0 && nameInvalid} />
-          </Field>
-          <Field label="Type" htmlFor="o-type" required>
-            <Select
-              id="o-type"
-              value={type}
-              icon={<Category fontSize="small" />}
-              onChange={(e) => setType(e.target.value as OrganizationType)}
-            >
-              {TYPES.map((t) => (
-                <option key={t} value={t}>{TYPE_LABEL[t]}</option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <Field label="Summary" htmlFor="o-summary" hint="Up to 600 characters.">
-          <textarea
-            id="o-summary"
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-            maxLength={600}
-            rows={2}
-            className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-[15px] outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
-          />
-        </Field>
-        <Field label="Description" htmlFor="o-desc" hint="Up to 10,000 characters. Internal detail; not shown publicly.">
-          <textarea
-            id="o-desc"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={10_000}
-            rows={4}
-            className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-[15px] outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
-          />
+        <Field label="School name" htmlFor="o-name" required>
+          <Input id="o-name" value={name} icon={<Business fontSize="small" />} onChange={(e) => setName(e.target.value)} maxLength={160} error={name.length > 0 && nameInvalid} />
         </Field>
         <Field label="Logo" hint="Pick from the Media Library or upload a crisp transparent PNG/SVG logo.">
           <MediaReference url={logoUrl} alt={name} onPick={() => setPicker(true)} onClear={() => setLogoUrl("")} />
@@ -366,14 +291,9 @@ function OrgEditor({ item, onClose, onSaved }: { item: OrganizationRow | null; o
             </div>
           )}
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Website URL" htmlFor="o-site" hint="Public — shown on the Partners page.">
-            <Input id="o-site" type="url" value={websiteUrl} icon={<LinkIcon fontSize="small" />} onChange={(e) => setWebsiteUrl(e.target.value)} error={websiteUrl.length > 0 && siteInvalid} placeholder="https://…" />
-          </Field>
-          <Field label="Contact email" htmlFor="o-email" hint="Internal only; never shown publicly.">
-            <Input id="o-email" type="email" value={contactEmail} icon={<MailOutlined fontSize="small" />} onChange={(e) => setContactEmail(e.target.value)} error={contactEmail.length > 0 && emailInvalid} />
-          </Field>
-        </div>
+        <Field label="Website URL (optional)" htmlFor="o-site" hint="Optional — shown on the Partner Schools page.">
+          <Input id="o-site" type="url" value={websiteUrl} icon={<LinkIcon fontSize="small" />} onChange={(e) => setWebsiteUrl(e.target.value)} error={websiteUrl.length > 0 && siteInvalid} placeholder="https://…" />
+        </Field>
         <label className="flex items-center gap-2 text-sm font-semibold text-ink-700">
           <Checkbox checked={isPublished} onChange={setIsPublished} />
           Published (visible on the public site)

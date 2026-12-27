@@ -3,17 +3,8 @@ import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import type { ResourceArticleCard } from "@/lib/types";
 
-const FALLBACK_RESOURCES: Array<{ slug: string; title: string; subtitle: string; minutes: number }> = [
-  { slug: "ai-for-kids", title: "AI Foundations & Prompt Thinking", subtitle: "Open beginner guide covering real-world AI exercises.", minutes: 12 },
-  { slug: "ai-game-development", title: "Build Playable Games with AI", subtitle: "Step-by-step interactive project notes.", minutes: 18 },
-  { slug: "music", title: "Acoustic Rhythm & Scale Practice", subtitle: "Structured free notes for music learners.", minutes: 10 },
-];
-
-/**
- * Home section 7: Admin-managed free open learning resources showcase.
- */
 export default function HomeResourcesSection({ articles }: { articles?: ResourceArticleCard[] }) {
-  const items = articles && articles.length > 0 ? articles.slice(0, 3) : null;
+  const items = articles && articles.length > 0 ? articles.slice(0, 3) : [];
 
   return (
     <section
@@ -48,53 +39,39 @@ export default function HomeResourcesSection({ articles }: { articles?: Resource
         </div>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {items
-            ? items.map((article) => (
-                <Link
-                  key={article.id}
-                  href={`/resources/${article.slug}`}
-                  className="group flex flex-col justify-between rounded-2xl border border-rule bg-[#ffffff] p-5 shadow-elev1 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-elev2"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-xs font-mono font-semibold uppercase tracking-wide text-brand-700">
-                      <span>{article.category?.name ?? "Free Guide"}</span>
-                      <span className="text-muted">{article.estimatedMinutes} min</span>
-                    </div>
-                    <h3 className="mt-2.5 font-display text-lg font-semibold text-ink group-hover:text-brand-700">
-                      {article.title}
-                    </h3>
-                    <p className="mt-2 line-clamp-2 text-sm text-ink-2">
-                      {article.description || article.subcategory?.name || "Open tutorial managed inside the EduAltTech resource library."}
-                    </p>
+          {items.length > 0 ? (
+            items.map((article) => (
+              <Link
+                key={article.id}
+                href={`/resources/${article.slug}`}
+                className="group flex flex-col justify-between rounded-2xl border border-rule bg-[#ffffff] p-5 shadow-elev1 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-elev2"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-xs font-mono font-semibold uppercase tracking-wide text-brand-700">
+                    <span>{article.category?.name ?? "Free Guide"}</span>
+                    <span className="text-muted">{article.estimatedMinutes} min</span>
                   </div>
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700">
-                    <span>Read free module</span>
-                    <ArrowForward sx={{ fontSize: 14 }} aria-hidden />
-                  </span>
-                </Link>
-              ))
-            : FALLBACK_RESOURCES.map((item) => (
-                <Link
-                  key={item.slug}
-                  href={`/resources#${item.slug}`}
-                  className="group flex flex-col justify-between rounded-2xl border border-rule bg-[#ffffff] p-5 shadow-elev1 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-elev2"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-xs font-mono font-semibold uppercase tracking-wide text-brand-700">
-                      <span>Open Guide</span>
-                      <span className="text-muted">{item.minutes} min</span>
-                    </div>
-                    <h3 className="mt-2.5 font-display text-lg font-semibold text-ink group-hover:text-brand-700">
-                      {item.title}
-                    </h3>
-                    <p className="mt-2 text-sm text-ink-2">{item.subtitle}</p>
-                  </div>
-                  <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700">
-                    <span>Read free module</span>
-                    <ArrowForward sx={{ fontSize: 14 }} aria-hidden />
-                  </span>
-                </Link>
-              ))}
+                  <h3 className="mt-2.5 font-display text-lg font-semibold text-ink group-hover:text-brand-700">
+                    {article.title}
+                  </h3>
+                  <p className="mt-2 line-clamp-2 text-sm text-ink-2">
+                    {article.description || article.subcategory?.name || "Open tutorial managed inside the EduAltTech resource library."}
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700">
+                  <span>Read free module</span>
+                  <ArrowForward sx={{ fontSize: 14 }} aria-hidden />
+                </span>
+              </Link>
+            ))
+          ) : (
+            <div className="col-span-full rounded-2xl border border-rule bg-[#ffffff] px-6 py-8 text-center text-sm text-ink-2">
+              Open study modules published in the resource library will appear here automatically.{" "}
+              <Link href="/resources" className="font-semibold text-brand-700 hover:underline">
+                Open resource library
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </section>

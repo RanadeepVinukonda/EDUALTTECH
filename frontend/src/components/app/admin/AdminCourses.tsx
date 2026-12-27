@@ -16,13 +16,11 @@ import Select from "@/components/ui/Select";
 import Search from "@mui/icons-material/Search";
 import School from "@mui/icons-material/School";
 import Flag from "@mui/icons-material/Flag";
-import Article from "@mui/icons-material/Article";
 import { AdminHeader, ConfirmDialog, Pagination, Panel, Skeleton, StatusPill, statusTone, useAsync, useDebouncedValue } from "./admin-ui";
 
 const LIMIT = 5;
 type Status = "" | "DRAFT" | "PUBLISHED" | "ARCHIVED";
 type TypeFilter = "" | "EDUCATION" | "ALTERNATIVE_EDUCATION";
-type OfferingFilter = "" | "RESOURCE" | "COURSE";
 
 interface CoursesResponse {
   courses: AdminCourseSummary[];
@@ -49,13 +47,12 @@ export default function AdminCourses() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<Status>("");
   const [type, setType] = useState<TypeFilter>("");
-  const [offering, setOffering] = useState<OfferingFilter>("");
   const [page, setPage] = useState(1);
   const debouncedQuery = useDebouncedValue(query, 300);
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedQuery, status, type, offering]);
+  }, [debouncedQuery, status, type]);
 
   const { data, error, loading, reload } = useAsync(
     () =>
@@ -63,14 +60,13 @@ export default function AdminCourses() {
         ...(debouncedQuery.trim() ? { q: debouncedQuery.trim() } : {}),
         ...(status ? { status } : {}),
         ...(type ? { type } : {}),
-        ...(offering ? { kind: offering } : {}),
         page,
         limit: LIMIT,
       }),
-    [debouncedQuery, status, type, offering, page],
+    [debouncedQuery, status, type, page],
   );
 
-  const filtersActive = query.trim().length > 0 || status !== "" || type !== "" || offering !== "";
+  const filtersActive = query.trim().length > 0 || status !== "" || type !== "";
 
   return (
     <div className="space-y-6">
@@ -106,20 +102,6 @@ export default function AdminCourses() {
             </Select>
           </div>
           <div>
-            <label htmlFor="course-offering" className="mb-1 block text-sm font-semibold text-ink-700">Offering</label>
-            <Select
-              id="course-offering"
-              value={offering}
-              icon={<Article fontSize="small" />}
-              className="w-auto"
-              onChange={(e) => setOffering(e.target.value as OfferingFilter)}
-            >
-              <option value="">All offerings</option>
-              <option value="COURSE">Courses</option>
-              <option value="RESOURCE">Resources</option>
-            </Select>
-          </div>
-          <div>
             <label htmlFor="course-type" className="mb-1 block text-sm font-semibold text-ink-700">Type</label>
             <Select
               id="course-type"
@@ -134,7 +116,7 @@ export default function AdminCourses() {
             </Select>
           </div>
           {filtersActive && (
-            <Button variant="ghost" size="sm" onClick={() => { setQuery(""); setStatus(""); setType(""); setOffering(""); }}>
+            <Button variant="ghost" size="sm" onClick={() => { setQuery(""); setStatus(""); setType(""); }}>
               Clear filters
             </Button>
           )}

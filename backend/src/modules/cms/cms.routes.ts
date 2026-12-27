@@ -267,7 +267,7 @@ admin.delete("/work/:id", async (req, res) => {
 
 const orgBody = z.object({
   name: z.string().trim().min(2).max(160),
-  type: z.enum(["SCHOOL", "PARTNER", "FRANCHISE", "NGO", "OTHER"]).default("PARTNER"),
+  type: z.enum(["SCHOOL", "PARTNER", "FRANCHISE", "NGO", "OTHER"]).default("SCHOOL"),
   summary: z.string().trim().max(600).nullable().optional(),
   description: z.string().trim().max(10_000).nullable().optional(),
   logoUrl: z.string().url().nullable().optional(),

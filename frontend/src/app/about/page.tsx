@@ -14,8 +14,8 @@ import TeamShowcase from "@/components/landing/TeamShowcase";
 import CoverImage from "@/components/ui/CoverImage";
 import { publicFetch } from "@/lib/server-api";
 import { siteUrl } from "@/lib/site";
-import { TEAM, type TeamMember } from "@/lib/team";
-import type { ProgramItem, WorkItem } from "@/lib/types";
+import type { TeamMember } from "@/lib/team";
+import type { WorkItem } from "@/lib/types";
 import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safeJsonLd } from "@/lib/seo";
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
@@ -104,49 +104,30 @@ const CORE_SERVICES = [
   },
 ];
 
-const FALLBACK_PARTNER_WORK = [
-  {
-    id: "new-era",
-    title: "New Era — AI Course & Awareness",
-    summary: "Running applied AI classes and integrating hands-on technology modules directly into the school curriculum.",
-    category: "School Curriculum",
-    coverUrl: "/media/programs/new-era-program.jpeg",
-  },
-  {
-    id: "sharada",
-    title: "Sharada Vidhyalaya — Idea to Product",
-    summary: "Guiding school students from problem discovery to working software prototypes tested and presented in class.",
-    category: "Classroom Innovation",
-    coverUrl: "/media/programs/sharada-vidhyalaya-program.jpeg",
-  },
-];
-
 interface CmsTeamItem {
   id: string;
   name: string;
-  role: string;
-  photoUrl: string | null;
+  title: string;
+  bio: string | null;
+  avatarUrl: string | null;
 }
 
 export default async function AboutPage() {
-  const [base, cmsTeam, cmsPrograms, cmsWork] = await Promise.all([
+  const [base, cmsTeam, cmsWork] = await Promise.all([
     siteUrl(),
     publicFetch<{ items: CmsTeamItem[] }>("/cms/public/team", {}, 120),
-    publicFetch<{ items: ProgramItem[] }>("/cms/public/programs", {}, 120),
     publicFetch<{ items: WorkItem[] }>("/cms/public/work", {}, 120),
   ]);
 
   const teamMembers: TeamMember[] =
-    cmsTeam?.items && cmsTeam.items.length > 0
-      ? cmsTeam.items.map((m) => ({ name: m.name, title: m.role, image: m.photoUrl }))
-      : TEAM;
+    cmsTeam?.items?.map((m) => ({
+      name: m.name,
+      title: m.title,
+      bio: m.bio,
+      image: m.avatarUrl,
+    })) ?? [];
 
-  const workItems =
-    cmsWork?.items && cmsWork.items.length > 0
-      ? cmsWork.items
-      : FALLBACK_PARTNER_WORK;
-
-  const programs = cmsPrograms?.items ?? [];
+  const workItems = cmsWork?.items ?? [];
 
   const breadcrumbJsonLd = breadcrumbSchema(base, [
     { name: "Home", path: "/" },
@@ -368,47 +349,35 @@ export default async function AboutPage() {
             ))}
           </div>
 
-          {/* Partner Work & Programs Showcase */}
-          <div className="mt-8">
-            <h3 className="font-display text-lg font-semibold text-ink">
-              Services &amp; programs delivered with institutions
-            </h3>
-            <div className="mt-4 grid gap-5 sm:grid-cols-2">
-              {workItems.map((item) => (
-                <article
-                  key={item.id}
-                  className="overflow-hidden rounded-2xl border border-rule bg-[#ffffff] shadow-elev1"
-                >
-                  {item.coverUrl && (
-                    <div className="relative aspect-[16/9] w-full bg-paper-2">
-                      <CoverImage src={item.coverUrl} alt={item.title} fallback="" className="h-full w-full object-cover" />
+          {/* Partner Work Showcase */}
+          {workItems.length > 0 && (
+            <div className="mt-8">
+              <h3 className="font-display text-lg font-semibold text-ink">
+                Work delivered with partner schools
+              </h3>
+              <div className="mt-4 grid gap-5 sm:grid-cols-2">
+                {workItems.map((item) => (
+                  <article
+                    key={item.id}
+                    className="overflow-hidden rounded-2xl border border-rule bg-[#ffffff] shadow-elev1"
+                  >
+                    {item.coverUrl && (
+                      <div className="relative aspect-[16/9] w-full bg-paper-2">
+                        <CoverImage src={item.coverUrl} alt={item.title} fallback="" className="h-full w-full object-cover" />
+                      </div>
+                    )}
+                    <div className="p-5">
+                      <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-700">
+                        {item.category}
+                      </p>
+                      <h4 className="mt-1 font-display text-lg font-semibold text-ink">{item.title}</h4>
+                      <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{item.summary}</p>
                     </div>
-                  )}
-                  <div className="p-5">
-                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-700">
-                      {item.category}
-                    </p>
-                    <h4 className="mt-1 font-display text-lg font-semibold text-ink">{item.title}</h4>
-                    <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{item.summary}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            {programs.length > 0 && (
-              <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {programs.map((prog) => (
-                  <div key={prog.id} className="rounded-2xl border border-rule bg-[#ffffff] p-5 shadow-elev1">
-                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-brand-700">
-                      {prog.organization?.name ?? "Partner Program"}
-                    </p>
-                    <h4 className="mt-1 font-display text-base font-semibold text-ink">{prog.title}</h4>
-                    <p className="mt-1.5 text-sm text-ink-2">{prog.summary}</p>
-                  </div>
+                  </article>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 

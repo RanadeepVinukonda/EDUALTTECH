@@ -5,20 +5,6 @@ import { cn } from "@/lib/cn";
 import type { OrganizationItem } from "@/lib/types";
 import PartnerMarqueeTrack from "./PartnerMarqueeTrack";
 
-const FALLBACK_PARTNERS = [
-  { src: "/media/logos/genesis.png", name: "Genesis" },
-  { src: "/media/logos/mamasparsh.png", name: "MamaSparsh" },
-  { src: "/media/logos/new_era.png", name: "New Era" },
-  { src: "/media/logos/sharada_vidhyalaya.png", name: "Sharada Vidhyalaya" },
-  { src: "/media/logos/joy.png", name: "Joy E.M. High School" },
-  { src: "/media/logos/newerahyd.png", name: "New Era Educational Institutions" },
-  { src: "/media/logos/st Antony.png", name: "St. Anthony's Schools" },
-];
-
-/**
- * Schools and organizations we work with. Prefers Admin-published CMS partner
- * logos (`items`) when present, with static fallback logos if CMS is empty.
- */
 export default function PartnerStrip({
   items,
   className,
@@ -34,13 +20,15 @@ export default function PartnerStrip({
   showAll?: boolean;
   flush?: boolean;
 }) {
-  const cmsLogos = (items ?? [])
+  const partners = (items ?? [])
     .filter((o) => Boolean(o.logoUrl))
     .map((o) => ({ src: o.logoUrl as string, name: o.name }));
-  const partners = cmsLogos.length > 0 ? cmsLogos : FALLBACK_PARTNERS;
+
+  if (partners.length === 0) return null;
+
   return (
     <section
-      aria-label="Schools and organizations we work with"
+      aria-label="Partner schools we work with"
       className={cn("bg-paper-2", divider && "border-y border-rule", className)}
     >
       <div
@@ -69,7 +57,7 @@ export default function PartnerStrip({
           </>
         ) : (
           <>
-            <p className="text-center text-xs font-semibold text-muted">Schools and learning partners</p>
+            <p className="text-center text-xs font-semibold text-muted">Partner schools</p>
             <ul className="mt-5 flex flex-wrap items-stretch justify-center gap-3 sm:gap-4">
               {partners.map((p) => (
                 <li

@@ -344,13 +344,13 @@ export function FilterSelect({
         {label}
       </label>
       <div className="relative inline-flex items-center">
-        {icon && <span className="pointer-events-none absolute left-2.5 text-slate-500 [&>svg]:text-base">{icon}</span>}
+        {icon && <span className="pointer-events-none absolute left-3 text-slate-500 [&>svg]:text-base">{icon}</span>}
         <select
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className={`h-9 cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white pr-8 text-xs font-semibold text-ink-900 transition hover:border-brand-400 focus-visible:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/30 ${
-            icon ? "pl-8" : "pl-3"
+            icon ? "pl-9" : "pl-3"
           }`}
         >
           {options.map((o) => (

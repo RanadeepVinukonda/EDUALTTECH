@@ -967,7 +967,7 @@ export default function AdminPollsPage() {
                             type="text"
                             value={opt.imageUrl}
                             onChange={(e) => updateOptionDraft(idx, "imageUrl", e.target.value)}
-                            placeholder="/media/courses/... or https://..."
+                            placeholder="https://... (upload or paste image URL)"
                             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
                           />
                           <p className="mt-1 text-[10px] text-slate-500">

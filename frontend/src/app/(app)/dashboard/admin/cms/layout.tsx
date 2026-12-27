@@ -7,7 +7,6 @@ import { cn } from "@/lib/cn";
 const TABS = [
   { href: "/dashboard/admin/cms/work", label: "Work", exact: false },
   { href: "/dashboard/admin/cms/partners", label: "Partners", exact: false },
-  { href: "/dashboard/admin/cms/programs", label: "Programs", exact: false },
   { href: "/dashboard/admin/cms/team", label: "Team", exact: false },
   { href: "/dashboard/admin/cms/media", label: "Media", exact: false },
 ];

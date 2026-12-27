@@ -36,7 +36,7 @@ function isValidUrl(v: string): boolean {
   }
 }
 
-function RecordingPlayer({ meetingId, poster }: { meetingId: string; poster: string }) {
+function RecordingPlayer({ meetingId, poster }: { meetingId: string; poster?: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -120,7 +120,7 @@ function RecordingUploader({ meetingId, hasRecording, onDone }: { meetingId: str
   );
 }
 
-export default function MeetingManager({ courseId, poster, readOnly = false }: { courseId: string; poster: string; readOnly?: boolean }) {
+export default function MeetingManager({ courseId, poster, readOnly = false }: { courseId: string; poster?: string; readOnly?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [scope, setScope] = useState<Scope>("upcoming");

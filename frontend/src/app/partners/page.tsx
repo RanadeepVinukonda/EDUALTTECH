@@ -13,18 +13,10 @@ import { CORE_KEYWORDS, breadcrumbSchema, buildPageMetadata, mergeKeywords, safe
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-const TYPE_LABEL: Record<string, string> = {
-  SCHOOL: "School partners",
-  PARTNER: "Partners",
-  FRANCHISE: "Franchises",
-  NGO: "NGOs & community",
-  OTHER: "Organizations",
-};
-
 export const metadata: Metadata = buildPageMetadata({
-  title: "Partners & Organizations",
+  title: "Partner Schools",
   description:
-    "Partner schools and organizations collaborating with EduAltTech on AI classes, practical education, and product-building programs in Kakinada and across India.",
+    "Partner schools collaborating with EduAltTech on AI classes, practical education, and product-building programs in Kakinada and across India.",
   path: "/partners",
   keywords: mergeKeywords(CORE_KEYWORDS, [
     "school partnerships Kakinada",
@@ -42,15 +34,8 @@ export default async function PartnersPage() {
   const failed = orgs === null;
   const breadcrumbJsonLd = breadcrumbSchema(base, [
     { name: "Home", path: "/" },
-    { name: "Partners & Organizations", path: "/partners" },
+    { name: "Partner Schools", path: "/partners" },
   ]);
-
-  const groups = Object.entries(
-    items.reduce<Record<string, OrganizationItem[]>>((acc, o) => {
-      (acc[o.type] ??= []).push(o);
-      return acc;
-    }, {}),
-  );
 
   return (
     <div className="bg-paper">
@@ -68,55 +53,50 @@ export default async function PartnersPage() {
                 <ChevronRight fontSize="small" />
               </li>
               <li className="font-medium text-ink-900" aria-current="page">
-                Partners &amp; Organizations
+                Partner Schools
               </li>
             </ol>
           </nav>
           <SectionHeading
             as="h1"
-            title="Working together for practical education"
-            lead="Supporting practical learning and technology for schools takes collaboration. We list organizations we work with here, with the type of relationship they have with EduAltTech."
+            title="Partner schools building practical education"
+            lead="Supporting applied coding, AI literacy, and student-built projects takes hands-on collaboration with dedicated schools."
           />
         </div>
       </section>
 
-      <PartnerStrip divider={false} showAll={false} />
+      <PartnerStrip items={items} divider={false} showAll={false} />
 
       <section className="py-16 sm:py-20">
         <div className={wrap}>
           {failed ? (
-            <DataUnavailable label="our partners" />
+            <DataUnavailable label="our partner schools" />
           ) : items.length > 0 ? (
-            <div className="space-y-12">
-              {groups.map(([type, list]) => (
-                <div key={type}>
-                  <h2 className="font-display text-xl font-semibold text-ink-900">{TYPE_LABEL[type] ?? "Organizations"}</h2>
-                  <ul className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
-                    {list.map((o) => (
-                      <li key={o.id} className="flex gap-4 py-5">
-                        <div className="h-16 w-16 shrink-0 overflow-hidden border border-slate-200 bg-paper">
-                          <CoverImage src={o.logoUrl} alt="" fallback={o.name.slice(0, 2).toUpperCase()} className="object-contain p-2" />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="font-display text-base font-semibold text-ink-900">{o.name}</h3>
-                          {o.summary && <p className="mt-1 text-sm leading-relaxed text-ink-600">{o.summary}</p>}
-                          {o.websiteUrl && (
-                            <a
-                              href={o.websiteUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
-                            >
-                              Visit website
-                              <span className="sr-only"> (opens in a new tab)</span>
-                            </a>
-                          )}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+            <div>
+              <h2 className="font-display text-xl font-semibold text-ink-900">Schools we partner with</h2>
+              <ul className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
+                {items.map((o) => (
+                  <li key={o.id} className="flex gap-4 py-5">
+                    <div className="h-16 w-16 shrink-0 overflow-hidden border border-slate-200 bg-paper">
+                      <CoverImage src={o.logoUrl} alt="" fallback={o.name.slice(0, 2).toUpperCase()} className="object-contain p-2" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-base font-semibold text-ink-900">{o.name}</h3>
+                      {o.websiteUrl && (
+                        <a
+                          href={o.websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2"
+                        >
+                          Visit website
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
           ) : (
             <div className="max-w-3xl rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 sm:p-12">

@@ -32,7 +32,7 @@ export default function CourseMeetings({ slug }: { slug: string }) {
   return (
     <MeetingManager
       courseId={detail.course.id}
-      poster={detail.course.thumbnailUrl ?? "/media/photos/EAT3.webp"}
+      poster={detail.course.thumbnailUrl ?? undefined}
       readOnly={!detail.access.isStaff}
     />
   );

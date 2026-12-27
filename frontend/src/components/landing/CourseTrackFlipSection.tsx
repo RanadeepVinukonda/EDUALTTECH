@@ -6,97 +6,10 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import gsap from "gsap";
 import { SplitText } from "gsap/SplitText";
 import { ensureGsapRuntime } from "@/lib/gsapRuntime";
-import CourseCard, { type CourseCardCourse } from "@/components/landing/CourseCard";
 import CourseCardLive from "@/components/landing/CourseCardLive";
 import type { CourseListItem, CourseType } from "@/lib/types";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
-const FALLBACK_EDUCATION_COURSES: CourseCardCourse[] = [
-  {
-    slug: "applied-ai",
-    title: "Applied AI",
-    description: "Build real LLM applications, workflows, and intelligent tools with live mentor reviews.",
-    category: "AI & Data",
-    domain: "Applied AI",
-    type: "EDUCATION",
-    tags: ["AI Systems", "Hands-on"],
-    thumbnailUrl: "/media/courses/applied-ai.jpg",
-  },
-  {
-    slug: "full-stack-basics",
-    title: "Full-Stack Basics",
-    description: "Design modern frontend interfaces, backend APIs, and persistent databases together.",
-    category: "Web Development",
-    domain: "Software Engineering",
-    type: "EDUCATION",
-    tags: ["Web", "Projects"],
-    thumbnailUrl: "/media/courses/full-stack-basics.jpg",
-  },
-  {
-    slug: "algorithms-problem-solving",
-    title: "Algorithms & Problem Solving",
-    description: "Structured thinking, data structures, and algorithmic reasoning from first principles.",
-    category: "Programming",
-    domain: "Computer Science",
-    type: "EDUCATION",
-    tags: ["Logic", "Core CS"],
-    thumbnailUrl: "/media/courses/algorithms-problem-solving.jpg",
-  },
-  {
-    slug: "generative-ai",
-    title: "Generative AI",
-    description: "Prompt systems, multimodal generation, and reliable real-world AI deployment.",
-    category: "AI & Data",
-    domain: "Applied AI",
-    type: "EDUCATION",
-    tags: ["GenAI", "Build"],
-    thumbnailUrl: "/media/courses/generative-ai.jpg",
-  },
-];
-
-const UPCOMING_ALTERNATE_TRACKS: CourseCardCourse[] = [
-  {
-    slug: "classical-contemporary-dance",
-    title: "Classical & Contemporary Dance",
-    description: "Studio rhythm, movement vocabulary, posture control, and live stage choreography.",
-    category: "Performing Arts",
-    domain: "Movement & Dance",
-    type: "ALTERNATIVE_EDUCATION",
-    tags: ["Studio Cohort", "Live"],
-    thumbnailUrl: "/media/photos/EAT3.webp",
-  },
-  {
-    slug: "acoustic-guitar-vocals",
-    title: "Acoustic Guitar & Vocals",
-    description: "Ear training, chord progressions, strumming dynamics, and ensemble sessions.",
-    category: "Music",
-    domain: "Guitar & Sound",
-    type: "ALTERNATIVE_EDUCATION",
-    tags: ["Acoustic", "Mentor-led"],
-    thumbnailUrl: "/media/photos/EAT2.webp",
-  },
-  {
-    slug: "wheel-pottery-ceramics",
-    title: "Wheel Pottery & Ceramics",
-    description: "Tactile studio sessions focused on centering clay, vessel shaping, and surface craft.",
-    category: "Visual Craft",
-    domain: "Ceramics",
-    type: "ALTERNATIVE_EDUCATION",
-    tags: ["Hands-on", "Craft"],
-    thumbnailUrl: "/media/photos/EAT4.webp",
-  },
-  {
-    slug: "aquatics-athletic-conditioning",
-    title: "Aquatics & Athletic Craft",
-    description: "Technique-first physical coaching emphasizing breath pacing, form, and endurance.",
-    category: "Sports & Movement",
-    domain: "Athletics",
-    type: "ALTERNATIVE_EDUCATION",
-    tags: ["Outdoor", "Coaching"],
-    thumbnailUrl: "/media/photos/start learning.webp",
-  },
-];
 
 export default function CourseTrackFlipSection({
   educationCourses,
@@ -124,7 +37,6 @@ export default function CourseTrackFlipSection({
 
   const isEdu = activeTrack === "EDUCATION";
   const displayLiveCourses = isEdu ? liveEdu : liveAlt;
-  const fallbackCourses = isEdu ? FALLBACK_EDUCATION_COURSES : UPCOMING_ALTERNATE_TRACKS;
 
   const moveUnderline = useCallback((track: CourseType, immediate = false) => {
     const wrap = tabsWrapRef.current;
@@ -357,33 +269,25 @@ export default function CourseTrackFlipSection({
           className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
           style={{ perspective: "1200px" }}
         >
-          {displayLiveCourses
-            ? displayLiveCourses.slice(0, 4).map((course) => (
-                <div
-                  key={`${activeTrack}-${course.slug}`}
-                  data-flip-plate
-                  style={{ transformStyle: "preserve-3d" }}
-                  className="flex flex-col"
-                >
-                  <CourseCardLive course={course} className="h-full" />
-                </div>
-              ))
-            : fallbackCourses.map((course) => (
-                <div
-                  key={`${activeTrack}-${course.slug}`}
-                  data-flip-plate
-                  style={{ transformStyle: "preserve-3d" }}
-                  className="flex flex-col"
-                >
-                  <CourseCard
-                    course={course}
-                    href={isEdu ? `/courses/${course.slug}` : "/#course-polling"}
-                    priceLabel={!isEdu ? "Vote below" : undefined}
-                    viewLabel={isEdu ? "View course" : "Vote for batch"}
-                    className="h-full"
-                  />
-                </div>
-              ))}
+          {displayLiveCourses ? (
+            displayLiveCourses.slice(0, 4).map((course) => (
+              <div
+                key={`${activeTrack}-${course.slug}`}
+                data-flip-plate
+                style={{ transformStyle: "preserve-3d" }}
+                className="flex flex-col"
+              >
+                <CourseCardLive course={course} className="h-full" />
+              </div>
+            ))
+          ) : (
+            <div className="col-span-full rounded-2xl border border-rule bg-paper px-6 py-10 text-center text-sm text-ink-2">
+              Published courses in this track will appear here automatically.{" "}
+              <Link href="/courses" className="font-semibold text-brand-700 hover:underline">
+                Browse catalogue
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </section>

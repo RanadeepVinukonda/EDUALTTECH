@@ -447,7 +447,7 @@ export default function AdminResourcesPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search articles..."
-                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none"
               />
             </div>
             <select

@@ -178,7 +178,7 @@ export default function LessonViewer({ slug, lessonId }: { slug: string; lessonI
               <video
                 controls
                 preload="metadata"
-                poster={detail.course.thumbnailUrl ?? "/media/photos/EAT3.webp"}
+                poster={detail.course.thumbnailUrl ?? undefined}
                 className="w-full rounded-xl bg-black"
                 src={videoUrl}
               />

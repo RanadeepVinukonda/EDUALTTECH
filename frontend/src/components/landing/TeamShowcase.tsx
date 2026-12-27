@@ -8,7 +8,7 @@ import Close from "@mui/icons-material/Close";
 import WorkspacePremium from "@mui/icons-material/WorkspacePremium";
 import CoverImage from "@/components/ui/CoverImage";
 import { initialsFromName } from "@/lib/name";
-import { TEAM, type TeamMember } from "@/lib/team";
+import type { TeamMember } from "@/lib/team";
 import { cn } from "@/lib/cn";
 
 const CARD_TILTS = [
@@ -70,14 +70,22 @@ function craftNote(member: TeamMember): string {
 
 export default function TeamShowcase({
   showHeader = true,
-  members,
+  members = [],
 }: {
   showHeader?: boolean;
   members?: TeamMember[];
 }) {
-  const roster = members && members.length > 0 ? members : TEAM;
+  const roster = members;
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const reduceMotion = useReducedMotion();
+
+  if (roster.length === 0) {
+    return (
+      <p className="rounded-2xl border border-rule bg-paper-2 px-5 py-4 text-sm text-ink-2">
+        Team profiles are managed in Website CMS and will appear here once published.
+      </p>
+    );
+  }
 
   const selectedMember = selectedIndex !== null ? roster[selectedIndex] : null;
 
@@ -267,7 +275,7 @@ export default function TeamShowcase({
                   </div>
 
                   <p className="mt-4 text-sm leading-relaxed text-ink-2 sm:text-base">
-                    {craftNote(selectedMember)}
+                    {selectedMember.bio?.trim() || craftNote(selectedMember)}
                   </p>
 
                   <div className="mt-6 flex items-center justify-between border-t border-rule pt-4">

@@ -35,7 +35,7 @@ const DEFAULT_POLL: CoursePollItem = {
       title: "Applied AI & Autonomous Agents",
       description: "Build tool-using AI systems, RAG pipelines, and full-stack agent workflows.",
       category: "Technology",
-      imageUrl: "/media/courses/applied-ai.jpg",
+      imageUrl: null,
       votes: 42,
     },
     {
@@ -44,7 +44,7 @@ const DEFAULT_POLL: CoursePollItem = {
       title: "Classical & Contemporary Dance",
       description: "Studio rhythm, movement vocabulary, and live stage choreography.",
       category: "Alternate Arts",
-      imageUrl: "/media/photos/EAT3.webp",
+      imageUrl: null,
       votes: 31,
     },
     {
@@ -53,7 +53,7 @@ const DEFAULT_POLL: CoursePollItem = {
       title: "Embedded Systems & Robotics",
       description: "Microcontrollers, sensor loops, and hardware prototyping from first principles.",
       category: "Engineering",
-      imageUrl: "/media/courses/algorithms-problem-solving.jpg",
+      imageUrl: null,
       votes: 24,
     },
     {
@@ -62,7 +62,7 @@ const DEFAULT_POLL: CoursePollItem = {
       title: "Wheel Pottery & Acoustic Guitar",
       description: "Hands-on studio craft balancing tactile ceramics and live chord ear training.",
       category: "Creative Studio",
-      imageUrl: "/media/courses/python-projects.jpg",
+      imageUrl: null,
       votes: 19,
     },
   ],
