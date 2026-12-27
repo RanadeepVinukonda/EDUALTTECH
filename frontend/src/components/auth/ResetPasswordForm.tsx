@@ -105,7 +105,17 @@ export default function ResetPasswordForm() {
     setPending(true);
     const { error: updateError } = await getSupabase().auth.updateUser({ password });
     if (updateError) {
-      setError("We could not update your password. The link may have expired. Please request a new one.");
+      const code = (updateError as { code?: string }).code;
+      const msg = updateError.message?.toLowerCase() ?? "";
+      if (code === "same_password" || msg.includes("different from the old password")) {
+        setError("New password must be different from your current password.");
+      } else if (code === "weak_password" || msg.includes("weak")) {
+        setError(updateError.message || "Please choose a stronger password.");
+      } else if (msg.includes("expired") || msg.includes("session") || msg.includes("jwt")) {
+        setError("We could not update your password. The link may have expired. Please request a new one.");
+      } else {
+        setError(updateError.message || "We could not update your password. Please try again.");
+      }
       setPending(false);
       return;
     }
