@@ -19,6 +19,7 @@ export default function ResetPasswordForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const settled = useRef(false);
+  const verifyPromiseRef = useRef<Promise<boolean> | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -28,13 +29,38 @@ export default function ResetPasswordForm() {
 
   useEffect(() => {
     const sb = getSupabase();
+    let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const settle = (next: "ready" | "invalid") => {
-      if (settled.current) return;
+      if (cancelled || settled.current) return;
       settled.current = true;
       if (timer !== null) clearTimeout(timer);
       setState(next);
     };
+
+    const params = new URLSearchParams(window.location.search);
+    const tokenHash = params.get("token_hash");
+    const otpType = (params.get("type") ?? params.get("amp;type") ?? "recovery") as "recovery";
+
+    if (tokenHash) {
+      if (!verifyPromiseRef.current) {
+        verifyPromiseRef.current = sb.auth
+          .verifyOtp({ token_hash: tokenHash, type: otpType })
+          .then(({ data, error: verifyError }) => Boolean(!verifyError && data.session))
+          .catch(() => false);
+      }
+      void verifyPromiseRef.current.then((ok) => {
+        if (ok) {
+          window.history.replaceState(null, "", window.location.pathname);
+          settle("ready");
+        } else {
+          settle("invalid");
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
       if (session) settle("ready");
@@ -57,10 +83,11 @@ export default function ResetPasswordForm() {
       timer = setTimeout(async () => {
         const { data } = await sb.auth.getSession();
         settle(data.session ? "ready" : "invalid");
-      }, 1500);
+      }, 2000);
     });
 
     return () => {
+      cancelled = true;
       if (timer !== null) clearTimeout(timer);
       sub.subscription.unsubscribe();
     };

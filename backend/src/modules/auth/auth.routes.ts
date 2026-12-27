@@ -262,13 +262,23 @@ router.post(
     let delivered = false;
     if (user) {
       try {
-        const { data } = await supabaseAdmin().auth.admin.generateLink({
+        const { data, error: linkError } = await supabaseAdmin().auth.admin.generateLink({
           type: "recovery",
           email,
           options: { redirectTo },
         });
-        const link =
+        if (linkError) {
+          logger.error("forgot-password generateLink failed", { error: linkError.message });
+        }
+        const hashedToken =
+          data?.properties && "hashed_token" in data.properties ? data.properties.hashed_token : undefined;
+        const actionLink =
           data?.properties && "action_link" in data.properties ? data.properties.action_link : undefined;
+        // Send a single-parameter direct link to /reset-password so email scanners,
+        // proxy bots, and click-trackers cannot prefetch-consume /auth/v1/verify tokens.
+        const link = hashedToken
+          ? `${config.appBaseUrl}/reset-password?token_hash=${encodeURIComponent(hashedToken)}`
+          : actionLink;
         if (link) {
           delivered = await sendEmail({
             to: email,
@@ -279,6 +289,7 @@ router.post(
               "Reset password",
               link,
             ),
+            text: `Reset your EduAltTech password using this one-time link:\n\n${link}\n`,
           });
         }
       } catch (err) {
