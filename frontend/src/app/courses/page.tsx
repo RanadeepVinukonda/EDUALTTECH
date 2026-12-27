@@ -47,11 +47,13 @@ interface CourseListResponse {
   hasMore: boolean;
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function CoursesPage() {
   const [base, coursesRes, categoriesRes] = await Promise.all([
     siteUrl(),
-    publicFetch<CourseListResponse>("/courses", { limit: 12, page: 1, sort: "newest" }, 120),
-    publicFetch<{ categories: string[] }>("/courses/categories", {}, 120),
+    publicFetch<CourseListResponse>("/courses", { limit: 12, page: 1, sort: "newest" }, 0),
+    publicFetch<{ categories: string[] }>("/courses/categories", {}, 0),
   ]);
 
   const initialItems = coursesRes?.items ?? [];

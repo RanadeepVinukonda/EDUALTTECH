@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import Search from "@mui/icons-material/Search";
 import Close from "@mui/icons-material/Close";
@@ -24,10 +24,35 @@ const SORTS = [
 ] as const;
 
 const TRACK_TABS = [
-  { value: "", label: "All tracks", Icon: Explore },
-  { value: "EDUCATION", label: "Education", Icon: Terminal },
-  { value: "ALTERNATIVE_EDUCATION", label: "Alternate arts", Icon: Palette },
+  { value: "", label: "All tracks", mobileLabel: "All", Icon: Explore },
+  { value: "EDUCATION", label: "Education", mobileLabel: "Education", Icon: Terminal },
+  { value: "ALTERNATIVE_EDUCATION", label: "Alternate arts", mobileLabel: "Alt Edu", Icon: Palette },
 ] as const;
+
+interface FilterState {
+  q: string;
+  category: string;
+  type: "" | "EDUCATION" | "ALTERNATIVE_EDUCATION";
+  sort: string;
+  page: number;
+}
+
+function readFilters(params: Pick<URLSearchParams, "get">): FilterState {
+  const rawType = params.get("type");
+  const rawSort = params.get("sort") ?? "";
+  return {
+    q: params.get("q")?.trim() ?? "",
+    category: params.get("category") ?? "",
+    type:
+      rawType === "ALTERNATIVE_EDUCATION"
+        ? "ALTERNATIVE_EDUCATION"
+        : rawType === "EDUCATION"
+          ? "EDUCATION"
+          : "",
+    sort: SORTS.some((s) => s.value === rawSort) ? rawSort : "newest",
+    page: Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1),
+  };
+}
 
 interface ListResponse {
   items: CourseListItem[];
@@ -69,21 +94,12 @@ export default function CourseBrowser({
   initialHasMore,
   initialCategories,
 }: CourseBrowserProps = {}) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const reduceMotion = useReducedMotion();
+  const searchKey = searchParams.toString();
 
-  const q = searchParams.get("q")?.trim() ?? "";
-  const category = searchParams.get("category") ?? "";
-  const type =
-    searchParams.get("type") === "ALTERNATIVE_EDUCATION"
-      ? "ALTERNATIVE_EDUCATION"
-      : searchParams.get("type") === "EDUCATION"
-        ? "EDUCATION"
-        : "";
-  const rawSort = searchParams.get("sort") ?? "";
-  const sort = (SORTS.some((s) => s.value === rawSort) ? rawSort : "newest") as string;
-  const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
+  const [filters, setFilters] = useState<FilterState>(() => readFilters(searchParams));
+  const { q, category, type, sort, page } = filters;
   const hasFilters = Boolean(q || category || type || sort !== "newest" || page > 1);
 
   const hasSeededDefaultRef = useRef(initialItems !== undefined && !hasFilters);
@@ -97,18 +113,65 @@ export default function CourseBrowser({
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
 
-  const replaceParams = useCallback(
-    (next: Record<string, string | undefined>) => {
-      const sp = new URLSearchParams(searchParams.toString());
-      for (const [k, v] of Object.entries(next)) {
-        if (v === undefined || v === "") sp.delete(k);
-        else sp.set(k, v);
-      }
+  // Sync only when external Next links change searchParams or browser navigates back/forward.
+  useEffect(() => {
+    setFilters(readFilters(new URLSearchParams(searchKey)));
+  }, [searchKey]);
+
+  useEffect(() => {
+    const onPop = () => setFilters(readFilters(new URLSearchParams(window.location.search)));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const syncUrl = useCallback(
+    (nextState: FilterState) => {
+      if (typeof window === "undefined") return;
+      const sp = new URLSearchParams();
+      if (nextState.q) sp.set("q", nextState.q);
+      if (nextState.category) sp.set("category", nextState.category);
+      if (nextState.type) sp.set("type", nextState.type);
+      if (nextState.sort && nextState.sort !== "newest") sp.set("sort", nextState.sort);
+      if (nextState.page > 1) sp.set("page", String(nextState.page));
       const qs = sp.toString();
-      router.replace(qs ? `${basePath}?${qs}` : basePath, { scroll: false });
+      window.history.replaceState(null, "", qs ? `${basePath}?${qs}` : basePath);
     },
-    [router, searchParams, basePath],
+    [basePath],
   );
+
+  const replaceParams = useCallback(
+    (patch: Partial<Record<keyof FilterState, string | number | undefined>>) => {
+      setFilters((prev) => {
+        const next: FilterState = {
+          q: "q" in patch ? (String(patch.q ?? "").trim()) : prev.q,
+          category: "category" in patch ? String(patch.category ?? "") : prev.category,
+          type:
+            "type" in patch
+              ? patch.type === "EDUCATION" || patch.type === "ALTERNATIVE_EDUCATION"
+                ? patch.type
+                : ""
+              : prev.type,
+          sort:
+            "sort" in patch
+              ? SORTS.some((s) => s.value === patch.sort)
+                ? String(patch.sort)
+                : "newest"
+              : prev.sort,
+          page: "page" in patch ? Math.max(1, Number(patch.page) || 1) : prev.page,
+        };
+        syncUrl(next);
+        return next;
+      });
+    },
+    [syncUrl],
+  );
+
+  const resetAllFilters = useCallback(() => {
+    const empty: FilterState = { q: "", category: "", type: "", sort: "newest", page: 1 };
+    setTerm("");
+    setFilters(empty);
+    syncUrl(empty);
+  }, [syncUrl]);
 
   useEffect(() => {
     setTerm(q);
@@ -205,9 +268,9 @@ export default function CourseBrowser({
           <div
             role="tablist"
             aria-label="Filter by learning track"
-            className="inline-flex items-center gap-1 rounded-xl border border-rule bg-paper-2 p-1"
+            className="grid w-full grid-cols-3 items-center gap-1 overflow-hidden rounded-xl border border-rule bg-paper-2 p-1 lg:inline-flex lg:w-auto"
           >
-            {TRACK_TABS.map(({ value, label, Icon }) => {
+            {TRACK_TABS.map(({ value, label, mobileLabel, Icon }) => {
               const active = type === value;
               return (
                 <button
@@ -217,7 +280,7 @@ export default function CourseBrowser({
                   aria-selected={active}
                   onClick={() => replaceParams({ type: value || undefined, page: undefined })}
                   className={cn(
-                    "relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600",
+                    "relative inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 lg:px-3",
                     active ? "text-white" : "text-ink-2 hover:text-ink",
                   )}
                 >
@@ -232,8 +295,9 @@ export default function CourseBrowser({
                       className="absolute inset-0 rounded-lg bg-brand-600 shadow-sm"
                     />
                   )}
-                  <Icon sx={{ fontSize: 15 }} className="relative z-10 shrink-0" aria-hidden />
-                  <span className="relative z-10 whitespace-nowrap">{label}</span>
+                  <Icon sx={{ fontSize: 14 }} className="relative z-10 hidden shrink-0 sm:inline-block" aria-hidden />
+                  <span className="relative z-10 truncate sm:hidden">{mobileLabel}</span>
+                  <span className="relative z-10 hidden whitespace-nowrap sm:inline">{label}</span>
                 </button>
               );
             })}
@@ -316,7 +380,14 @@ export default function CourseBrowser({
             )}
           >
             <span
-              className={cn("h-1.5 w-1.5 rounded-full", error ? "bg-danger" : "bg-brand-600")}
+              className={cn(
+                "h-2 w-2 rounded-full",
+                loading
+                  ? "animate-spin border-2 border-brand-600 border-t-transparent"
+                  : error
+                    ? "bg-danger"
+                    : "bg-brand-600",
+              )}
               aria-hidden="true"
             />
             {loading
@@ -351,7 +422,7 @@ export default function CourseBrowser({
         {hasFilters && (
           <button
             type="button"
-            onClick={() => router.replace(basePath, { scroll: false })}
+            onClick={resetAllFilters}
             className="cursor-pointer text-xs font-semibold text-brand-700 underline decoration-brand-300 underline-offset-4 transition-colors hover:text-brand-800"
           >
             Reset all filters
@@ -361,7 +432,7 @@ export default function CourseBrowser({
 
       {/* Results Grid */}
       <div className="mt-6">
-        {loading ? (
+        {loading && items.length === 0 ? (
           <SkeletonGrid />
         ) : error ? (
           <div role="alert" className="rounded-2xl border border-danger/30 bg-danger/5 p-8 text-center">
@@ -383,7 +454,7 @@ export default function CourseBrowser({
             </p>
             <button
               type="button"
-              onClick={() => router.replace(basePath, { scroll: false })}
+              onClick={resetAllFilters}
               className="mt-5 inline-flex cursor-pointer items-center justify-center rounded-xl border border-rule bg-[#ffffff] px-5 py-2.5 text-sm font-semibold text-ink shadow-elev1 transition hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
             >
               Reset filters
@@ -397,7 +468,12 @@ export default function CourseBrowser({
             </p>
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            className={cn(
+              "grid gap-6 transition-opacity duration-200 sm:grid-cols-2 lg:grid-cols-3",
+              loading && "pointer-events-none opacity-55",
+            )}
+          >
             {items.map((c, index) => (
               <motion.div
                 key={c.id}

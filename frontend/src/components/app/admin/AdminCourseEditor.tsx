@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ApiError, apiGet, apiPatch, apiPost } from "@/lib/api";
 import type { CourseDetailResponse } from "@/lib/app-types";
-import { notifySuccess } from "@/lib/notify";
+import { notifyError, notifyLoading, notifySuccess } from "@/lib/notify";
 import { formatMoney } from "@/lib/format";
 import Button, { buttonClass } from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -564,13 +564,16 @@ function EditHeader({ course, onSaved }: { course: EditorCourse; onSaved?: () =>
   async function apply(next: EditorCourse["status"]) {
     setBusy(true);
     setError(null);
+    const toastId = notifyLoading(`Moving "${course.title}" to ${next.toLowerCase()}…`);
     try {
       await apiPatch(`/courses/${course.id}`, { status: next });
-      notifySuccess(`Course moved to ${next.toLowerCase()}`);
+      notifySuccess(`Course moved to ${next.toLowerCase()}`, toastId);
       setConfirm(null);
       onSaved?.();
     } catch (err) {
-      setError(editorError(err, "Could not update the course status."));
+      const msg = editorError(err, "Could not update the course status.");
+      notifyError(msg, toastId);
+      setError(msg);
     } finally {
       setBusy(false);
     }
@@ -612,7 +615,7 @@ function EditHeader({ course, onSaved }: { course: EditorCourse; onSaved?: () =>
           <p className="text-sm text-amber-900">{confirm.detail}</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" autoFocus loading={busy} onClick={() => apply(confirm.next)}>
-              Confirm {confirm.label.toLowerCase()}
+              {busy ? "Updating…" : `Confirm ${confirm.label.toLowerCase()}`}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setConfirm(null)} disabled={busy}>
               Cancel

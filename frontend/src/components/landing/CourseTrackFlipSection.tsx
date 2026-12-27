@@ -209,12 +209,12 @@ export default function CourseTrackFlipSection({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 sm:gap-6">
             <div
               ref={tabsWrapRef}
               role="tablist"
               aria-label="Course discipline tracks"
-              className="relative flex items-center gap-6 border-b border-rule"
+              className="relative flex min-w-0 items-center gap-4 border-b border-rule sm:gap-6"
             >
               <button
                 ref={(el) => {
@@ -224,11 +224,12 @@ export default function CourseTrackFlipSection({
                 role="tab"
                 aria-selected={isEdu}
                 onClick={() => handleSwitchTrack("EDUCATION")}
-                className={`pb-3 font-display text-sm font-semibold transition-colors sm:text-base ${
+                className={`whitespace-nowrap pb-3 font-display text-sm font-semibold transition-colors sm:text-base ${
                   isEdu ? "text-ink-900" : "text-slate-500 hover:text-ink-900"
                 }`}
               >
-                Education · Tech &amp; Pro
+                <span className="sm:hidden">Education</span>
+                <span className="hidden sm:inline">Education · Tech &amp; Pro</span>
               </button>
 
               <button
@@ -239,11 +240,12 @@ export default function CourseTrackFlipSection({
                 role="tab"
                 aria-selected={!isEdu}
                 onClick={() => handleSwitchTrack("ALTERNATIVE_EDUCATION")}
-                className={`pb-3 font-display text-sm font-semibold transition-colors sm:text-base ${
+                className={`whitespace-nowrap pb-3 font-display text-sm font-semibold transition-colors sm:text-base ${
                   !isEdu ? "text-ink-900" : "text-slate-500 hover:text-ink-900"
                 }`}
               >
-                Alternate · Arts &amp; Sport
+                <span className="sm:hidden">Alt Edu</span>
+                <span className="hidden sm:inline">Alternate · Arts &amp; Sport</span>
               </button>
 
               <span

@@ -94,10 +94,12 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
     }
   }
 
+  const method = (opts.method ?? "GET").toUpperCase();
   let res: Response;
   try {
     res = await fetch(`${BASE}${withQuery(path, opts.query)}`, {
       ...opts,
+      cache: opts.cache ?? (method === "GET" ? "no-store" : undefined),
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });

@@ -31,13 +31,15 @@ export const metadata: Metadata = buildPageMetadata({
   ]),
 });
 
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   const [initialPoll, eduCatalog, altCatalog, orgsData, featuredResources] = await Promise.all([
     publicFetch<ActivePollResponse>("/polls/active", {}, 0),
-    publicFetch<CoursesCatalogResponse>("/courses?type=EDUCATION&sort=newest&limit=4", {}, 60),
-    publicFetch<CoursesCatalogResponse>("/courses?type=ALTERNATIVE_EDUCATION&sort=newest&limit=4", {}, 60),
-    publicFetch<{ items: OrganizationItem[] }>("/cms/public/organizations", {}, 120),
-    publicFetch<{ featured: ResourceArticleCard[] }>("/resources/featured", {}, 120),
+    publicFetch<CoursesCatalogResponse>("/courses?type=EDUCATION&sort=newest&limit=4", {}, 0),
+    publicFetch<CoursesCatalogResponse>("/courses?type=ALTERNATIVE_EDUCATION&sort=newest&limit=4", {}, 0),
+    publicFetch<{ items: OrganizationItem[] }>("/cms/public/organizations", {}, 60),
+    publicFetch<{ featured: ResourceArticleCard[] }>("/resources/featured", {}, 60),
   ]);
 
   return (

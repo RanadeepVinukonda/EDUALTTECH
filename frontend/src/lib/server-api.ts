@@ -20,9 +20,9 @@ export async function publicFetch<T>(path: string, query: Query = {}, revalidate
   const qs = params.toString();
 
   try {
-    const res = await fetch(`${ORIGIN}/api${path}${qs ? `?${qs}` : ""}`, {
-      next: { revalidate },
-    });
+    const res = await fetch(`${ORIGIN}/api${path}${qs ? `?${qs}` : ""}`,
+      revalidate === 0 ? { cache: "no-store" } : { next: { revalidate } },
+    );
     if (!res.ok) return null;
     const json = (await res.json()) as { success?: boolean; data?: T };
     return json.success && json.data !== undefined ? json.data : null;
@@ -48,9 +48,9 @@ export async function publicFetchStrict<T>(
   const qs = params.toString();
 
   try {
-    const res = await fetch(`${ORIGIN}/api${path}${qs ? `?${qs}` : ""}`, {
-      next: { revalidate },
-    });
+    const res = await fetch(`${ORIGIN}/api${path}${qs ? `?${qs}` : ""}`,
+      revalidate === 0 ? { cache: "no-store" } : { next: { revalidate } },
+    );
     if (res.status === 404) return { data: null, error: false };
     if (!res.ok) return { data: null, error: true };
     const json = (await res.json()) as { success?: boolean; data?: T };

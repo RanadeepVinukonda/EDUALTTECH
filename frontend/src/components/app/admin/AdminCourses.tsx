@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ApiError, apiGet, apiPatch } from "@/lib/api";
 import type { AdminCourseSummary } from "@/lib/app-types";
 import { formatMoney } from "@/lib/format";
-import { notifyError, notifySuccess } from "@/lib/notify";
+import { notifyError, notifyLoading, notifySuccess } from "@/lib/notify";
 import Button, { buttonClass } from "@/components/ui/Button";
 
 import ErrorState from "@/components/ui/ErrorState";
@@ -48,6 +48,8 @@ export default function AdminCourses() {
   const [status, setStatus] = useState<Status>("");
   const [type, setType] = useState<TypeFilter>("");
   const [page, setPage] = useState(1);
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, "DRAFT" | "PUBLISHED" | "ARCHIVED">>({});
+  const [updatingRows, setUpdatingRows] = useState<Record<string, "DRAFT" | "PUBLISHED" | "ARCHIVED">>({});
   const debouncedQuery = useDebouncedValue(query, 300);
 
   useEffect(() => {
@@ -65,6 +67,12 @@ export default function AdminCourses() {
       }),
     [debouncedQuery, status, type, page],
   );
+
+  useEffect(() => {
+    if (!loading && data) {
+      setStatusOverrides({});
+    }
+  }, [data, loading]);
 
   const filtersActive = query.trim().length > 0 || status !== "" || type !== "";
 
@@ -126,6 +134,14 @@ export default function AdminCourses() {
       <Panel
         title="Catalogue"
         description={data ? `${data.total} course${data.total === 1 ? "" : "s"}${filtersActive ? " matching filters" : ""}` : undefined}
+        actions={
+          loading && data ? (
+            <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800">
+              <span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+              Refreshing…
+            </span>
+          ) : undefined
+        }
       >
         {error ? (
           <ErrorState message={courseError(error, "Could not load courses.")} onRetry={reload} />
@@ -164,7 +180,25 @@ export default function AdminCourses() {
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-paper">
                   {data.courses.map((c) => (
-                    <CourseRow key={c.id} course={c} onChanged={reload} />
+                    <CourseRow
+                      key={c.id}
+                      course={{ ...c, status: statusOverrides[c.id] ?? c.status }}
+                      updatingNext={updatingRows[c.id] ?? null}
+                      onUpdating={(next) =>
+                        setUpdatingRows((prev) => {
+                          if (!next) {
+                            const copy = { ...prev };
+                            delete copy[c.id];
+                            return copy;
+                          }
+                          return { ...prev, [c.id]: next };
+                        })
+                      }
+                      onChanged={(nextStatus) => {
+                        setStatusOverrides((prev) => ({ ...prev, [c.id]: nextStatus }));
+                        reload();
+                      }}
+                    />
                   ))}
                 </tbody>
               </table>
@@ -179,20 +213,33 @@ export default function AdminCourses() {
   );
 }
 
-function CourseRow({ course, onChanged }: { course: AdminCourseSummary; onChanged: () => void }) {
+function CourseRow({
+  course,
+  updatingNext,
+  onUpdating,
+  onChanged,
+}: {
+  course: AdminCourseSummary;
+  updatingNext: "PUBLISHED" | "DRAFT" | "ARCHIVED" | null;
+  onUpdating: (next: "PUBLISHED" | "DRAFT" | "ARCHIVED" | null) => void;
+  onChanged: (next: "PUBLISHED" | "DRAFT" | "ARCHIVED") => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<null | { status: "PUBLISHED" | "DRAFT" | "ARCHIVED"; label: string; detail: string }>(null);
 
   async function apply(next: "PUBLISHED" | "DRAFT" | "ARCHIVED") {
     setBusy(true);
+    onUpdating(next);
+    const toastId = notifyLoading(`Moving "${course.title}" to ${next.toLowerCase()}…`);
     try {
       await apiPatch(`/courses/${course.id}`, { status: next });
-      notifySuccess(`Course moved to ${next.toLowerCase()}`);
+      notifySuccess(`"${course.title}" moved to ${next.toLowerCase()}`, toastId);
       setConfirm(null);
-      onChanged();
+      onChanged(next);
     } catch (err) {
-      notifyError(courseError(err, "Could not update the course."));
+      notifyError(courseError(err, "Could not update the course."), toastId);
     } finally {
+      onUpdating(null);
       setBusy(false);
     }
   }
@@ -222,7 +269,14 @@ function CourseRow({ course, onChanged }: { course: AdminCourseSummary; onChange
           </span>
         </th>
         <td className="px-4 py-3">
-          <StatusPill tone={statusTone(course.status)}>{course.status.toLowerCase()}</StatusPill>
+          {updatingNext ? (
+            <span className="inline-flex items-center gap-1.5 rounded bg-brand-50 px-2 py-1 text-[11px] font-semibold leading-none text-brand-800">
+              <span aria-hidden className="h-2.5 w-2.5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+              Updating…
+            </span>
+          ) : (
+            <StatusPill tone={statusTone(course.status)}>{course.status.toLowerCase()}</StatusPill>
+          )}
         </td>
         <td className="px-4 py-3 tabular-nums text-slate-700">{course._count.participants}</td>
         <td className="px-4 py-3 tabular-nums text-slate-700">{course._count.chapters}</td>
@@ -234,10 +288,11 @@ function CourseRow({ course, onChanged }: { course: AdminCourseSummary; onChange
                 key={a.label}
                 variant="ghost"
                 size="sm"
+                loading={busy && updatingNext === a.next && !a.confirm}
                 disabled={busy}
                 onClick={() => (a.confirm ? setConfirm({ status: a.next, label: a.label, detail: a.confirm.detail }) : void apply(a.next))}
               >
-                {a.label}
+                {busy && updatingNext === a.next && !a.confirm ? "Updating…" : a.label}
               </Button>
             ))}
           </div>
@@ -249,7 +304,7 @@ function CourseRow({ course, onChanged }: { course: AdminCourseSummary; onChange
             <ConfirmDialog
               open={Boolean(confirm)}
               title={`${confirm.label} course`}
-              confirmLabel={confirm.label}
+              confirmLabel={busy ? "Updating…" : confirm.label}
               tone={confirm.status === "ARCHIVED" ? "danger" : "primary"}
               busy={busy}
               onClose={() => setConfirm(null)}

@@ -1,330 +1,216 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import gsap from "gsap";
-import { SplitText } from "gsap/SplitText";
-import { ensureGsapRuntime } from "@/lib/gsapRuntime";
-
-const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+import { Tabs } from "@base-ui/react/tabs";
+import NumberFlow from "@number-flow/react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import ArrowForward from "@mui/icons-material/ArrowForward";
+import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
+import AutoStoriesOutlined from "@mui/icons-material/AutoStoriesOutlined";
+import { cn } from "@/lib/cn";
 
 interface DualScenario {
   id: string;
   tabLabel: string;
   mentorCourse: string;
   mentorDomain: string;
-  mentorMeta: { label: string; value: string }[];
+  mentorSchedule: string;
+  mentorLearners: number;
   seekerCourse: string;
   seekerDomain: string;
-  seekerMeta: { label: string; value: string }[];
+  seekerSchedule: string;
+  seekerDurationMins: number;
 }
 
 const SCENARIOS: DualScenario[] = [
   {
     id: "ai-pottery",
-    tabLabel: "AI Engineer · Ceramicist",
+    tabLabel: "AI · Pottery",
     mentorCourse: "Applied AI & Agents",
     mentorDomain: "Technology",
-    mentorMeta: [
-      { label: "Your seat", value: "Mentor leading 12 seekers" },
-      { label: "Thursday, 7:00 PM", value: "Live pull-request & prompt clinic" },
-      { label: "Format", value: "Paid cohort mentor" },
-    ],
+    mentorSchedule: "Thu · 7:00 PM",
+    mentorLearners: 12,
     seekerCourse: "Wheel Pottery & Ceramics",
-    seekerDomain: "Alternate Arts",
-    seekerMeta: [
-      { label: "Your seat", value: "Seeker learning from day zero" },
-      { label: "Saturday, 10:00 AM", value: "Centering clay with live studio critique" },
-      { label: "Format", value: "1-on-1 practitioner feedback" },
-    ],
+    seekerDomain: "Alt Arts",
+    seekerSchedule: "Sat · 10:00 AM",
+    seekerDurationMins: 90,
   },
   {
     id: "guitar-python",
-    tabLabel: "Guitarist · Python Builder",
+    tabLabel: "Guitar · Python",
     mentorCourse: "Acoustic Guitar & Harmony",
     mentorDomain: "Music & Vocals",
-    mentorMeta: [
-      { label: "Your seat", value: "Mentor guiding 9 learners" },
-      { label: "Wednesday, 6:30 PM", value: "Chord progressions & ear training" },
-      { label: "Format", value: "Paid cohort mentor" },
-    ],
+    mentorSchedule: "Wed · 6:30 PM",
+    mentorLearners: 9,
     seekerCourse: "AI with Python",
     seekerDomain: "AI & Data",
-    seekerMeta: [
-      { label: "Your seat", value: "Seeker building first scripts" },
-      { label: "Sunday, 11:00 AM", value: "Code walkthrough with systems mentor" },
-      { label: "Format", value: "1-on-1 project review" },
-    ],
+    seekerSchedule: "Sun · 11:00 AM",
+    seekerDurationMins: 75,
   },
   {
     id: "algo-dance",
-    tabLabel: "Systems Mentor · Dancer",
-    mentorCourse: "Algorithms & Problem Solving",
+    tabLabel: "DSA · Dance",
+    mentorCourse: "Algorithms & Systems",
     mentorDomain: "Core Engineering",
-    mentorMeta: [
-      { label: "Your seat", value: "Mentor coaching 15 seekers" },
-      { label: "Tuesday, 8:00 PM", value: "Whiteboard decomposition & dry runs" },
-      { label: "Format", value: "Paid cohort mentor" },
-    ],
+    mentorSchedule: "Tue · 8:00 PM",
+    mentorLearners: 15,
     seekerCourse: "Classical & Modern Dance",
-    seekerDomain: "Movement & Rhythm",
-    seekerMeta: [
-      { label: "Your seat", value: "Seeker mastering footwork" },
-      { label: "Saturday, 5:00 PM", value: "Live studio stance & phrasing feedback" },
-      { label: "Format", value: "Small-group practitioner critique" },
-    ],
+    seekerDomain: "Movement",
+    seekerSchedule: "Sat · 5:00 PM",
+    seekerDurationMins: 60,
   },
 ];
 
 export default function DualRoleSection() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  const frameRef = useRef<HTMLDivElement>(null);
-  const leftBodyRef = useRef<HTMLDivElement>(null);
-  const rightBodyRef = useRef<HTMLDivElement>(null);
-  const tabsWrapRef = useRef<HTMLDivElement>(null);
-  const underlineRef = useRef<HTMLSpanElement>(null);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const hasInteractedRef = useRef(false);
-
-  const [activeIdx, setActiveIdx] = useState(0);
-  const scenario = SCENARIOS[activeIdx];
-
-  const moveUnderline = useCallback((idx: number, immediate = false) => {
-    const wrap = tabsWrapRef.current;
-    const bar = underlineRef.current;
-    const btn = tabRefs.current[idx];
-    if (!wrap || !bar || !btn) return;
-
-    const wrapRect = wrap.getBoundingClientRect();
-    const btnRect = btn.getBoundingClientRect();
-    const x = btnRect.left - wrapRect.left;
-
-    if (immediate) {
-      gsap.set(bar, { x, width: btnRect.width });
-    } else {
-      gsap.to(bar, { x, width: btnRect.width, duration: 0.32, ease: "power3.out", overwrite: "auto" });
-    }
-  }, []);
-
-  useIsomorphicLayoutEffect(() => {
-    const section = sectionRef.current;
-    const heading = headingRef.current;
-    const frame = frameRef.current;
-    if (!section || !heading || !frame) return;
-
-    ensureGsapRuntime();
-    moveUnderline(0, true);
-
-    const ctx = gsap.context(() => {
-      const split = SplitText.create(heading, {
-        type: "words",
-        mask: "words",
-        autoSplit: true,
-        onSplit(self) {
-          return gsap.from(self.words, {
-            yPercent: 110,
-            autoAlpha: 0,
-            duration: 0.72,
-            stagger: 0.045,
-            ease: "expo.out",
-            onComplete: () => self.revert(),
-            scrollTrigger: {
-              trigger: heading,
-              start: "top 86%",
-              once: true,
-            },
-          });
-        },
-      });
-
-      gsap.fromTo(
-        frame,
-        { y: 24, autoAlpha: 0 },
-        {
-          y: 0,
-          autoAlpha: 1,
-          duration: 0.65,
-          ease: "expo.out",
-          clearProps: "transform,opacity,visibility",
-          scrollTrigger: {
-            trigger: frame,
-            start: "top 84%",
-            once: true,
-          },
-        },
-      );
-
-      return () => {
-        split.revert();
-      };
-    }, sectionRef);
-
-    const onResize = () => moveUnderline(activeIdx, true);
-    window.addEventListener("resize", onResize);
-
-    return () => {
-      window.removeEventListener("resize", onResize);
-      ctx.revert();
-    };
-  }, [moveUnderline]);
-
-  useIsomorphicLayoutEffect(() => {
-    moveUnderline(activeIdx, false);
-    if (!hasInteractedRef.current) return;
-
-    const leftBody = leftBodyRef.current;
-    const rightBody = rightBodyRef.current;
-    if (!leftBody || !rightBody) return;
-
-    ensureGsapRuntime();
-    gsap.fromTo(
-      [leftBody, rightBody],
-      { y: 12, opacity: 0 },
-      { y: 0, opacity: 1, duration: 0.36, stagger: 0.05, ease: "power3.out", clearProps: "transform,opacity" },
-    );
-  }, [activeIdx, moveUnderline]);
-
-  const handleSelectScenario = (idx: number) => {
-    if (idx === activeIdx) return;
-    hasInteractedRef.current = true;
-    setActiveIdx(idx);
-  };
+  const reduceMotion = useReducedMotion();
+  const [activeId, setActiveId] = useState<string>(SCENARIOS[0].id);
+  const scenario = SCENARIOS.find((s) => s.id === activeId) ?? SCENARIOS[0];
 
   return (
     <section
-      ref={sectionRef}
       id="dual-role"
       aria-labelledby="dual-role-heading"
-      className="border-b border-ink-800 bg-ink-950 py-20 text-paper sm:py-28"
+      className="border-b border-ink-800 bg-ink-950 py-16 text-paper sm:py-20"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* Clean Editorial Split Header */}
-        <div className="flex flex-col gap-6 border-b border-ink-800 pb-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-5 border-b border-ink-800 pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h2
-              ref={headingRef}
-              id="dual-role-heading"
-              style={{ textWrap: "wrap" }}
-              className="max-w-[18ch] font-display text-section font-semibold leading-[1.04] tracking-tight text-paper"
-            >
-              Teach one craft. Learn the next.
-            </h2>
-            <p className="mt-3 max-w-[56ch] text-sm leading-relaxed text-ink-200 sm:text-base">
-              Your EduAltTech account never locks you to a single role. Lead paid sessions in what you already build while sitting as a beginner seeker in a completely different studio—active side by side every week.
+            <p className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-brand-300">
+              Dual-Role Account
             </p>
+            <h2
+              id="dual-role-heading"
+              className="mt-2 font-display text-3xl font-semibold tracking-tight text-paper sm:text-4xl"
+            >
+              Teach one craft. Learn another.
+            </h2>
           </div>
 
-          {/* Sample Dual-Week Scenario Tabs */}
-          <div
-            ref={tabsWrapRef}
-            role="tablist"
-            aria-label="Example dual-role profiles"
-            className="relative flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-ink-800"
+          <Tabs.Root value={activeId} onValueChange={setActiveId}>
+            <Tabs.List className="relative grid grid-cols-3 gap-1 rounded-xl border border-ink-800 bg-ink-900 p-1 sm:inline-flex">
+              {SCENARIOS.map((item) => {
+                const active = item.id === activeId;
+                return (
+                  <Tabs.Tab
+                    key={item.id}
+                    value={item.id}
+                    className={cn(
+                      "relative z-10 cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 sm:text-sm",
+                      active ? "text-ink-950" : "text-ink-300 hover:text-paper",
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="dual-role-pill"
+                        transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 -z-10 rounded-lg bg-brand-400 shadow-xs"
+                      />
+                    )}
+                    <span className="whitespace-nowrap">{item.tabLabel}</span>
+                  </Tabs.Tab>
+                );
+              })}
+            </Tabs.List>
+          </Tabs.Root>
+        </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={scenario.id}
+            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="mt-8 grid overflow-hidden rounded-2xl border border-ink-800 lg:grid-cols-2"
           >
-            {SCENARIOS.map((item, idx) => {
-              const active = idx === activeIdx;
-              return (
-                <button
-                  key={item.id}
-                  ref={(el) => {
-                    tabRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleSelectScenario(idx)}
-                  className={`pb-3 text-xs font-semibold transition-colors sm:text-sm ${
-                    active ? "text-paper" : "text-ink-400 hover:text-ink-200"
-                  }`}
+            {/* LEFT PANEL: MENTOR */}
+            <div className="flex flex-col justify-between bg-ink-900 p-6 sm:p-8">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-400/30 bg-brand-500/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-brand-300">
+                    <SchoolOutlined sx={{ fontSize: 14 }} aria-hidden />
+                    Mentor Seat
+                  </span>
+                  <span className="font-mono text-xs text-ink-300">{scenario.mentorDomain}</span>
+                </div>
+
+                <h3 className="mt-5 font-display text-2xl font-semibold text-paper sm:text-3xl">
+                  {scenario.mentorCourse}
+                </h3>
+
+                <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-ink-800 bg-ink-950/60 p-4">
+                  <div>
+                    <p className="font-mono text-[11px] uppercase text-ink-400">Live Cohort</p>
+                    <p className="mt-1 font-display text-lg font-semibold text-paper tabular-nums">
+                      <NumberFlow value={scenario.mentorLearners} suffix=" seekers" />
+                    </p>
+                  </div>
+                  <div className="border-l border-ink-800 pl-3">
+                    <p className="font-mono text-[11px] uppercase text-ink-400">Next Class</p>
+                    <p className="mt-1 font-display text-base font-semibold text-brand-300">
+                      {scenario.mentorSchedule}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 flex items-center justify-between border-t border-ink-800 pt-4 text-sm">
+                <span className="text-xs text-ink-400">Paid practitioner track</span>
+                <Link
+                  href="/mentor"
+                  className="inline-flex items-center gap-1 font-semibold text-brand-400 transition-colors hover:text-brand-300"
                 >
-                  {item.tabLabel}
-                </button>
-              );
-            })}
-            <span
-              ref={underlineRef}
-              aria-hidden="true"
-              className="pointer-events-none absolute bottom-[-1px] left-0 h-[2px] bg-brand-400"
-            />
-          </div>
-        </div>
+                  <span>Apply to mentor</span>
+                  <ArrowForward sx={{ fontSize: 15 }} aria-hidden />
+                </Link>
+              </div>
+            </div>
 
-        {/* High-Contrast Architectural Split Stage — Mentor Seat vs Seeker Seat Simultaneously */}
-        <div
-          ref={frameRef}
-          className="mt-10 grid overflow-hidden rounded-lg border border-ink-800 lg:grid-cols-2"
-        >
-          {/* LEFT PANEL: SAME PERSON TEACHING */}
-          <div className="flex flex-col justify-between bg-ink-900 p-7 sm:p-10">
-            <div ref={leftBodyRef}>
-              <div className="flex items-center justify-between gap-4 border-b border-ink-800 pb-4">
-                <span className="font-mono text-xs font-semibold text-brand-400">
-                  COURSE 01 · TEACHING AS MENTOR
-                </span>
-                <span className="text-xs text-ink-300">{scenario.mentorDomain}</span>
+            {/* RIGHT PANEL: SEEKER */}
+            <div className="flex flex-col justify-between bg-paper p-6 text-ink sm:p-8">
+              <div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper-2 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-brand-700">
+                    <AutoStoriesOutlined sx={{ fontSize: 14 }} aria-hidden />
+                    Seeker Seat
+                  </span>
+                  <span className="font-mono text-xs text-ink-2">{scenario.seekerDomain}</span>
+                </div>
+
+                <h3 className="mt-5 font-display text-2xl font-semibold text-ink-900 sm:text-3xl">
+                  {scenario.seekerCourse}
+                </h3>
+
+                <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl border border-rule bg-[#ffffff] p-4 shadow-2xs">
+                  <div>
+                    <p className="font-mono text-[11px] uppercase text-muted">Studio Session</p>
+                    <p className="mt-1 font-display text-lg font-semibold text-ink-900 tabular-nums">
+                      <NumberFlow value={scenario.seekerDurationMins} suffix=" min" />
+                    </p>
+                  </div>
+                  <div className="border-l border-rule pl-3">
+                    <p className="font-mono text-[11px] uppercase text-muted">Next Class</p>
+                    <p className="mt-1 font-display text-base font-semibold text-brand-700">
+                      {scenario.seekerSchedule}
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <h3 className="mt-6 font-display text-2xl font-semibold leading-tight text-paper sm:text-3xl">
-                {scenario.mentorCourse}
-              </h3>
-
-              <dl className="mt-6 divide-y divide-ink-800 border-t border-ink-800 text-sm">
-                {scenario.mentorMeta.map((row) => (
-                  <div key={row.label} className="flex items-baseline justify-between gap-4 py-3.5">
-                    <dt className="text-xs text-ink-400">{row.label}</dt>
-                    <dd className="text-right font-medium text-paper">{row.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            <div className="mt-8 flex items-center justify-between border-t border-ink-800 pt-5 text-sm">
-              <span className="text-xs text-ink-300">Same profile · Instructor view</span>
-              <Link
-                href="/mentor"
-                className="font-semibold text-brand-400 transition-colors hover:text-brand-300"
-              >
-                Apply to mentor &rarr;
-              </Link>
-            </div>
-          </div>
-
-          {/* RIGHT PANEL: SAME PERSON LEARNING */}
-          <div className="flex flex-col justify-between bg-paper p-7 text-ink sm:p-10">
-            <div ref={rightBodyRef}>
-              <div className="flex items-center justify-between gap-4 border-b border-rule pb-4">
-                <span className="font-mono text-xs font-semibold text-brand-700">
-                  COURSE 02 · LEARNING AS SEEKER
-                </span>
-                <span className="text-xs text-ink-2">{scenario.seekerDomain}</span>
+              <div className="mt-6 flex items-center justify-between border-t border-rule pt-4 text-sm">
+                <span className="text-xs text-ink-2">Same login · Guided seat</span>
+                <Link
+                  href="/courses"
+                  className="inline-flex items-center gap-1 font-semibold text-brand-700 transition-colors hover:text-brand-800"
+                >
+                  <span>Browse courses</span>
+                  <ArrowForward sx={{ fontSize: 15 }} aria-hidden />
+                </Link>
               </div>
-
-              <h3 className="mt-6 font-display text-2xl font-semibold leading-tight text-ink-900 sm:text-3xl">
-                {scenario.seekerCourse}
-              </h3>
-
-              <dl className="mt-6 divide-y divide-rule border-t border-rule text-sm">
-                {scenario.seekerMeta.map((row) => (
-                  <div key={row.label} className="flex items-baseline justify-between gap-4 py-3.5">
-                    <dt className="text-xs text-muted">{row.label}</dt>
-                    <dd className="text-right font-medium text-ink-900">{row.value}</dd>
-                  </div>
-                ))}
-              </dl>
             </div>
-
-            <div className="mt-8 flex items-center justify-between border-t border-rule pt-5 text-sm">
-              <span className="text-xs text-ink-2">Same profile · Beginner seat</span>
-              <Link
-                href="/courses"
-                className="font-semibold text-brand-700 transition-colors hover:text-brand-800"
-              >
-                Browse courses &rarr;
-              </Link>
-            </div>
-          </div>
-        </div>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </section>
   );

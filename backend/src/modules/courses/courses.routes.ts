@@ -32,13 +32,7 @@ router.get("/", optionalAuth, validate({ query: z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
 }) }), async (req, res) => {
-  res.setHeader("Cache-Control", "public, max-age=60, s-maxage=120, stale-while-revalidate=600");
-
-  const cacheKey = `courses:catalog:${JSON.stringify(req.query)}`;
-  const cached = fastCache.get(cacheKey);
-  if (cached) {
-    return res.json(cached);
-  }
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
 
   const { q, category, type, sort, page, limit } = req.query as unknown as {
     q?: string; category?: string; type?: string; sort?: string; page: number; limit: number;
@@ -83,16 +77,11 @@ router.get("/", optionalAuth, validate({ query: z.object({
   }));
 
   const payload = { success: true, data: { items, total, page, limit, hasMore: page * limit < total } };
-  fastCache.set(cacheKey, payload, 60_000);
   res.json(payload);
 });
 
 router.get("/categories", async (_req, res) => {
-  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600, stale-while-revalidate=1200");
-
-  const cacheKey = "courses:categories";
-  const cached = fastCache.get(cacheKey);
-  if (cached) return res.json(cached);
+  res.setHeader("Cache-Control", "no-store, max-age=0, must-revalidate");
 
   const rows = await prisma.course.findMany({
     where: { status: "PUBLISHED", category: { not: "" }, NOT: { features: { has: RESOURCE_FEATURE } } },
@@ -101,7 +90,6 @@ router.get("/categories", async (_req, res) => {
     orderBy: { category: "asc" },
   });
   const payload = { success: true, data: { categories: rows.map((r) => r.category).filter(Boolean) } };
-  fastCache.set(cacheKey, payload, 300_000);
   res.json(payload);
 });
 

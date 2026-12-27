@@ -1,24 +1,22 @@
 "use client";
 
+import { toast } from "sonner";
+
 export type Tone = "success" | "error" | "info";
 export interface Toast {
-  id: number;
+  id: string | number;
   message: string;
   tone: Tone;
 }
 
-let seq = 0;
-const listeners = new Set<(t: Toast) => void>();
-
-export function notify(message: string, tone: Tone = "info"): void {
-  const toast: Toast = { id: ++seq, message, tone };
-  listeners.forEach((l) => l(toast));
+export function notify(message: string, tone: Tone = "info", id?: string | number): string | number {
+  const opts = id !== undefined ? { id } : undefined;
+  if (tone === "success") return toast.success(message, opts);
+  if (tone === "error") return toast.error(message, opts);
+  return toast.info(message, opts);
 }
 
-export const notifySuccess = (m: string) => notify(m, "success");
-export const notifyError = (m: string) => notify(m, "error");
-
-export function subscribeToasts(cb: (t: Toast) => void): () => void {
-  listeners.add(cb);
-  return () => listeners.delete(cb);
-}
+export const notifySuccess = (m: string, id?: string | number) => toast.success(m, id !== undefined ? { id } : undefined);
+export const notifyError = (m: string, id?: string | number) => toast.error(m, id !== undefined ? { id } : undefined);
+export const notifyLoading = (m: string) => toast.loading(m);
+export const dismissToast = (id?: string | number) => toast.dismiss(id);
