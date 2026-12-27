@@ -340,7 +340,7 @@ export default function CourseResources({ slug }: { slug: string }) {
             <ErrorState message={listError} onRetry={() => void loadResources()} />
           </div>
         ) : !resources ? (
-          <Spinner label="Loading resources…" />
+          <Spinner compact label="Loading resources…" />
         ) : courseResources.length === 0 ? (
           <div className="mt-3">
             <EmptyState

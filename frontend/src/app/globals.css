@@ -814,36 +814,101 @@
   cursor: not-allowed;
 }
 
-.edu-matrix-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 10px);
-  gap: 8px;
+@keyframes edu-square-animation {
+  0%,
+  10.5% {
+    left: 0;
+    top: 0;
+  }
+  12.5%,
+  23% {
+    left: 32px;
+    top: 0;
+  }
+  25%,
+  35.5% {
+    left: 64px;
+    top: 0;
+  }
+  37.5%,
+  48% {
+    left: 64px;
+    top: 32px;
+  }
+  50%,
+  60.5% {
+    left: 32px;
+    top: 32px;
+  }
+  62.5%,
+  73% {
+    left: 32px;
+    top: 64px;
+  }
+  75%,
+  85.5% {
+    left: 0;
+    top: 64px;
+  }
+  87.5%,
+  98% {
+    left: 0;
+    top: 32px;
+  }
+  100% {
+    left: 0;
+    top: 0;
+  }
 }
 
-.edu-matrix-cell {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background-color: #e2e8f0;
-  animation: edu-matrix-wave 1.45s ease-in-out infinite;
+.edu-diamond-loader {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  transform: rotate(45deg);
 }
 
-@keyframes edu-matrix-wave {
-  0%, 100% {
-    transform: scale(0.78);
-    background-color: #e2e8f0;
-  }
-  50% {
-    transform: scale(1.15);
-    background-color: var(--color-brand-600);
-    box-shadow: 0 0 8px color-mix(in oklab, var(--color-brand-600) 24%, transparent);
-  }
+.edu-diamond-loader--compact {
+  transform: rotate(45deg) scale(0.62);
+}
+
+.edu-diamond-square {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  margin: 2px;
+  border-radius: 0;
+  background-color: var(--color-brand-600);
+  animation: edu-square-animation 10s ease-in-out infinite both;
+}
+
+.edu-diamond-square:nth-of-type(1) {
+  animation-delay: 0s;
+}
+.edu-diamond-square:nth-of-type(2) {
+  animation-delay: -1.4285714286s;
+}
+.edu-diamond-square:nth-of-type(3) {
+  animation-delay: -2.8571428571s;
+}
+.edu-diamond-square:nth-of-type(4) {
+  animation-delay: -4.2857142857s;
+}
+.edu-diamond-square:nth-of-type(5) {
+  animation-delay: -5.7142857143s;
+}
+.edu-diamond-square:nth-of-type(6) {
+  animation-delay: -7.1428571429s;
+}
+.edu-diamond-square:nth-of-type(7) {
+  animation-delay: -8.5714285714s;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .edu-matrix-cell {
-    animation: none;
-    background-color: color-mix(in oklab, var(--color-brand-600) 55%, #e2e8f0);
+  .edu-diamond-square {
+    animation-play-state: paused;
   }
 }
 

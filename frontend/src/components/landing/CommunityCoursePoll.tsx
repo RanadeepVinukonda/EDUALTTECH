@@ -270,7 +270,7 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
         {/* Side-by-Side Full-Width Ballot Cards */}
         {loading ? (
           <div className="flex flex-col items-center justify-center rounded-3xl border border-rule bg-[#ffffff] py-16 shadow-elev1">
-            <Spinner label="Loading current course proposals..." />
+            <Spinner compact label="Loading current course proposals..." />
           </div>
         ) : loadError ? (
           <div role="alert" className="rounded-3xl border border-rule bg-[#ffffff] p-8 text-center shadow-elev1">

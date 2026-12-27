@@ -16,7 +16,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (loading || !user) {
     return (
-      <div className="grid place-items-center py-24">
+      <div className="grid min-h-[65vh] place-items-center">
         <Spinner label="Checking admin access..." />
       </div>
     );
@@ -24,7 +24,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (!isAdmin) {
     return (
-      <div className="grid place-items-center py-24">
+      <div className="grid min-h-[65vh] place-items-center">
         <Spinner label="Redirecting..." />
       </div>
     );

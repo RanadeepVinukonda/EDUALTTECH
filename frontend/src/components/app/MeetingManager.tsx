@@ -392,7 +392,7 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
             <ErrorState message={error} onRetry={() => void load()} />
           </div>
         ) : !meetings ? (
-          <Spinner label="Loading meetings…" />
+          <Spinner compact label="Loading meetings…" />
         ) : meetings.length === 0 ? (
           <div className="mt-3">
             <EmptyState title={`No ${scope} meetings`} description="Scheduled sessions will appear here." />

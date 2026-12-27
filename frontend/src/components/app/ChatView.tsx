@@ -314,7 +314,7 @@ export default function ChatView({ courseId, title, compact = false, roster }: {
                     </div>
                   )}
                   {threadLoading ? (
-                    <Spinner label="Loading messages…" />
+                    <Spinner compact label="Loading messages…" />
                   ) : messages.length === 0 ? (
                     <p className="py-8 text-center text-sm text-slate-400">No messages yet. Say hello.</p>
                   ) : (

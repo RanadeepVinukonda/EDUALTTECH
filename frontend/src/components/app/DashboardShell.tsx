@@ -219,7 +219,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
   if (loading || !user) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-white">
+      <div className="grid min-h-dvh place-items-center bg-paper">
         <Spinner label="Loading your workspace..." />
       </div>
     );

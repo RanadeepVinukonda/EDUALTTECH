@@ -210,7 +210,7 @@ export default function NavigationNotifications({
             </div>
           ) : loading && !items ? (
             <div className="p-5">
-              <Spinner label="Loading notifications…" />
+              <Spinner compact label="Loading notifications…" />
             </div>
           ) : filteredItems.length === 0 ? (
             <div className="p-4 text-center text-sm text-muted">
