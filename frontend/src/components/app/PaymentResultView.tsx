@@ -103,7 +103,7 @@ export default function PaymentResultView({ orderRef, cancelled }: { orderRef: s
 
         <div className="mt-8 flex flex-col items-center gap-3">
           {phase === "confirmed" && courseSlug && (
-            <Link href={`/dashboard/courses/${courseSlug}/roadmap`} className={buttonClass("primary", "md")}>
+            <Link href={`/dashboard/courses/${courseSlug}`} className={buttonClass("primary", "md")}>
               Start learning
             </Link>
           )}

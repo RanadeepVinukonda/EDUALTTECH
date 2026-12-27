@@ -76,7 +76,7 @@ export default function CheckoutView({ slug, initialMentorId = null }: { slug: s
     try {
       await apiPost(`/courses/${courseId}/enroll`, mentorUserId ? { mentorUserId } : {});
       notifySuccess("You're enrolled. Welcome aboard.");
-      router.push(`/dashboard/courses/${slug}/roadmap`);
+      router.push(`/dashboard/courses/${slug}`);
     } catch (err) {
       handleApiError(err);
       setBusy(false);
@@ -109,6 +109,7 @@ export default function CheckoutView({ slug, initialMentorId = null }: { slug: s
         description: courseTitle,
         order_id: payload.razorpayOrderId,
         prefill: payload.prefill,
+        theme: { color: "#038c3e" },
         handler: async (response) => {
           try {
             await apiPost("/payments/verify", response);
@@ -121,6 +122,7 @@ export default function CheckoutView({ slug, initialMentorId = null }: { slug: s
             sessionStorage.removeItem(`checkout:key:${courseId}`);
             router.push(`/checkout/result?order=${encodeURIComponent(payload.razorpayOrderId)}`);
           } catch (err) {
+            sessionStorage.removeItem(`checkout:key:${courseId}`);
             handleApiError(err);
             router.push(`/checkout/result?order=${encodeURIComponent(payload.razorpayOrderId)}`);
           }
@@ -133,6 +135,11 @@ export default function CheckoutView({ slug, initialMentorId = null }: { slug: s
         },
       });
       if (!rzp) throw new Error("Payment window unavailable.");
+      rzp.on("payment.failed", () => {
+        sessionStorage.removeItem(`checkout:key:${courseId}`);
+        notifyError("Payment failed. Please try again.");
+        setBusy(false);
+      });
       rzp.open();
     } catch (err) {
       handleApiError(err);
@@ -161,7 +168,7 @@ export default function CheckoutView({ slug, initialMentorId = null }: { slug: s
           <h1 className="font-display text-2xl font-semibold text-ink-900">You&apos;re already enrolled</h1>
           <p className="mt-2 text-sm text-slate-500">Continue where you left off.</p>
           <div className="mt-6 flex justify-center gap-3">
-            <Link href={`/dashboard/courses/${course.slug}/roadmap`} className={buttonClass("primary", "sm")}>
+            <Link href={`/dashboard/courses/${course.slug}`} className={buttonClass("primary", "sm")}>
               Open roadmap
             </Link>
             <Link href="/dashboard" className={buttonClass("secondary", "sm")}>

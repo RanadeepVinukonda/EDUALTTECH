@@ -89,7 +89,7 @@ export async function fulfillPaidOrder(orderId: string, payment: PaymentRecord):
 
     const paymentExists = await tx.payment.findUnique({
       where: { razorpayPaymentId: payment.razorpayPaymentId },
-      select: { id: true },
+      select: { id: true, rawPayload: true },
     });
     if (!paymentExists) {
       await tx.payment.create({
@@ -102,9 +102,53 @@ export async function fulfillPaidOrder(orderId: string, payment: PaymentRecord):
           rawPayload: payment.rawPayload as never,
         },
       });
+    } else if (payment.rawPayload && !paymentExists.rawPayload) {
+      await tx.payment.update({
+        where: { id: paymentExists.id },
+        data: {
+          method: payment.method ?? undefined,
+          rawPayload: payment.rawPayload as never,
+        },
+      });
     }
 
-    if (claimed.count === 0) return { alreadyPaid: true, assignedMentorUserId: null as string | null };
+    if (claimed.count === 0) {
+      // Browser /verify often wins the race before payment.captured webhook arrives;
+      // reconcile exact Razorpay gateway fee & ledger split when the webhook delivers it.
+      if (typeof payment.gatewayFeePaise === "number" && payment.gatewayFeePaise >= 0) {
+        const currentOrder = await tx.order.findUnique({
+          where: { id: orderId },
+          select: { status: true, mentorUserId: true, gatewayFeePaise: true },
+        });
+        if (currentOrder?.status === "PAID" && currentOrder.gatewayFeePaise !== payment.gatewayFeePaise) {
+          const split = computeOrderLedgerSplit({
+            grossAmountPaise: order.amountPaise,
+            hasMentor: Boolean(currentOrder.mentorUserId),
+            gatewayFeePaise: payment.gatewayFeePaise,
+          });
+          await tx.order.update({
+            where: { id: orderId },
+            data: {
+              gatewayFeePaise: split.gatewayFeePaise,
+              platformFeePaise: split.platformFeePaise,
+              mentorSharePaise: split.mentorSharePaise,
+            },
+          });
+          if (currentOrder.mentorUserId) {
+            await tx.settlementRecord.updateMany({
+              where: {
+                mentorUserId: currentOrder.mentorUserId,
+                courseId: order.courseId,
+                status: "PENDING",
+                referenceNote: `Order ${order.orderNumber}`,
+              },
+              data: { amountPaise: split.mentorSharePaise },
+            });
+          }
+        }
+      }
+      return { alreadyPaid: true, assignedMentorUserId: null as string | null };
+    }
 
     const participantId = await enrollLearner(tx, order.courseId, order.userId, order.mentorUserId);
     const participant = await tx.courseParticipant.findUnique({

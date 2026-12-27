@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { config } from "../../config/env.js";
-import { razorpay, razorpayConfigured, verifyCheckoutSignature, verifyHmac } from "../../lib/razorpay.js";
+import { razorpay, razorpayConfigured, resolveWebhookEventId, verifyCheckoutSignature, verifyHmac } from "../../lib/razorpay.js";
 import { fulfillPaidOrder } from "../../lib/enrollment.js";
 import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validate, body } from "../../middlewares/validate.js";
@@ -69,8 +69,8 @@ router.post(
     }
 
     // Same checkout resumed (page refresh / double click) → return the same
-    // order. The key is namespaced per user so one account can never resume or
-    // peek at another account's order by guessing a key.
+    // resumable CREATED order when mentor & price still match. Clear the key
+    // if the previous attempt FAILED, stalled, or parameters changed.
     const orderKey = idempotencyKey ? `${userId}:${idempotencyKey}` : null;
     if (orderKey) {
       const existing = await prisma.order.findUnique({ where: { idempotencyKey: orderKey }, include: orderInclude });
@@ -78,7 +78,18 @@ router.post(
         if (existing.courseId !== courseId) {
           throw ApiError.conflict("Checkout session key belongs to another course", "IDEMPOTENCY_CONFLICT");
         }
-        return res.json({ success: true, data: checkoutPayload(existing) });
+        if (existing.status === "PAID") {
+          throw ApiError.conflict("You are already enrolled in this course", "ALREADY_ENROLLED");
+        }
+        const reusable =
+          existing.status === "CREATED" &&
+          !existing.razorpayOrderId.startsWith("pending_") &&
+          existing.mentorUserId === mentorUserId &&
+          existing.amountPaise === course.pricePaise;
+        if (reusable) {
+          return res.json({ success: true, data: checkoutPayload(existing) });
+        }
+        await prisma.order.update({ where: { id: existing.id }, data: { idempotencyKey: null } }).catch(() => undefined);
       }
     }
 
@@ -227,24 +238,33 @@ router.post("/webhook", async (req, res) => {
   if (!ok) throw ApiError.unauthorized("Invalid webhook signature");
 
   let event: {
-    id: string; event: string;
+    id?: string;
+    event?: string;
     payload?: {
       payment?: { entity?: { id?: string; order_id?: string; method?: string; amount?: number; fee?: number; error_description?: string } };
       refund?: { entity?: { id?: string; payment_id?: string; amount?: number } };
     };
   };
+  const rawString = rawBody.toString("utf8");
   try {
-    event = JSON.parse(rawBody.toString("utf8")) as typeof event;
+    event = JSON.parse(rawString) as typeof event;
   } catch {
     throw ApiError.badRequest("Malformed webhook payload");
   }
-  if (!event?.id || !event.event) throw ApiError.badRequest("Malformed webhook payload");
+  const eventId = resolveWebhookEventId({
+    headerEventId: req.headers["x-razorpay-event-id"],
+    bodyEventId: event?.id,
+    eventName: event?.event,
+    entityId: event?.payload?.payment?.entity?.id ?? event?.payload?.refund?.entity?.id,
+    rawBody: rawString,
+  });
+  if (!eventId || !event?.event) throw ApiError.badRequest("Malformed webhook payload");
 
   // Store-once: second delivery of the same event id short-circuits below.
   const record = await prisma.webhookEvent.upsert({
-    where: { eventId: event.id },
+    where: { eventId },
     update: {},
-    create: { eventId: event.id, eventType: event.event, signature, payload: event as never },
+    create: { eventId, eventType: event.event, signature, payload: event as never },
   });
   if (record.processed) return res.json({ success: true, data: { ok: true, duplicate: true } });
 
@@ -267,7 +287,7 @@ router.post("/webhook", async (req, res) => {
             title: "Payment amount mismatch alert",
             body: `Order ${order.orderNumber} expected ${order.amountPaise} paise but captured ${entity.amount} paise.`,
             actionUrl: "/dashboard/admin/payments",
-            idempotencyScope: `amt-mismatch:${event.id}`,
+            idempotencyScope: `amt-mismatch:${eventId}`,
           }).catch(() => undefined);
         }
         throw ApiError.badRequest("Captured amount does not match the order");
@@ -305,7 +325,7 @@ router.post("/webhook", async (req, res) => {
         emailTitle: "Payment did not complete",
         emailIntroHtml: `Your payment attempt for <strong>${escapeHtml(order.course.title)}</strong> was declined or interrupted${entity.error_description ? ` (${escapeHtml(entity.error_description)})` : ""}. You can safely retry checkout anytime.`,
         emailCtaLabel: "Retry checkout",
-        idempotencyScope: `payment-fail:${event.id}`,
+        idempotencyScope: `payment-fail:${eventId}`,
       }).catch(() => undefined);
       audit(order.userId, "order.failed", "order", order.id, { courseId: order.courseId });
     }
@@ -345,7 +365,7 @@ router.post("/webhook", async (req, res) => {
         title: "Refund processed",
         body: `A refund of ${payment.order.currency} ${(refundedAmountPaise / 100).toFixed(2)} for ${payment.order.course.title} has been processed.`,
         actionUrl: `/dashboard/payments`,
-        idempotencyScope: `refund:${event.id}`,
+        idempotencyScope: `refund:${eventId}`,
       }).catch(() => undefined);
       audit(payment.order.userId, "order.refunded", "order", payment.order.id, { refundedAmountPaise });
     }

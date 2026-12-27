@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "../config/env.js";
 import { ApiError } from "../utils/ApiError.js";
 
@@ -90,4 +90,29 @@ export function verifyCheckoutSignature(opts: {
     .digest("hex");
   if (expected.length !== opts.signature.length) return false;
   return timingSafeEqual(Buffer.from(expected), Buffer.from(opts.signature));
+}
+
+/**
+ * Razorpay sends the unique event id in the `x-razorpay-event-id` HTTP header;
+ * the JSON body typically contains `event` + nested `payload` without a top-level `id`.
+ */
+export function resolveWebhookEventId(opts: {
+  headerEventId?: string | string[] | null;
+  bodyEventId?: unknown;
+  eventName?: unknown;
+  entityId?: unknown;
+  rawBody: string;
+}): string {
+  const fromHeader = typeof opts.headerEventId === "string" ? opts.headerEventId.trim() : "";
+  if (fromHeader) return fromHeader;
+
+  const fromBody = typeof opts.bodyEventId === "string" ? opts.bodyEventId.trim() : "";
+  if (fromBody) return fromBody;
+
+  const eventName = typeof opts.eventName === "string" ? opts.eventName.trim() : "";
+  if (!eventName) return "";
+
+  const entity = typeof opts.entityId === "string" && opts.entityId.trim() ? opts.entityId.trim() : null;
+  const suffix = entity ?? createHash("sha256").update(opts.rawBody).digest("hex").slice(0, 16);
+  return `${eventName}:${suffix}`;
 }
