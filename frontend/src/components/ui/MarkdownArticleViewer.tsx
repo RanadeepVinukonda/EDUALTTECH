@@ -10,6 +10,19 @@ export interface MarkdownArticleViewerProps {
   className?: string;
 }
 
+export function sanitizeMarkdownUrl(rawUrl: string, allowMailto = false): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/") || trimmed.startsWith("#")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    const allowed = allowMailto ? ["http:", "https:", "mailto:"] : ["http:", "https:"];
+    return allowed.includes(parsed.protocol) ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
 function CodeBlockWithCopy({ code, lang }: { code: string; lang: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -121,18 +134,23 @@ function renderInlineText(raw: string): React.ReactNode[] {
     } else if (token.startsWith("[") && token.includes("](") && token.endsWith(")")) {
       const closingBracket = token.indexOf("](");
       const label = token.slice(1, closingBracket);
-      const url = token.slice(closingBracket + 2, -1);
-      parts.push(
-        <a
-          key={`link-${match.index}`}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-800"
-        >
-          {label}
-        </a>
-      );
+      const rawUrl = token.slice(closingBracket + 2, -1);
+      const safeUrl = sanitizeMarkdownUrl(rawUrl, true);
+      if (safeUrl) {
+        parts.push(
+          <a
+            key={`link-${match.index}`}
+            href={safeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-800"
+          >
+            {label}
+          </a>
+        );
+      } else {
+        parts.push(label);
+      }
     } else {
       parts.push(token);
     }
@@ -310,23 +328,26 @@ export default function MarkdownArticleViewer({ content, className }: MarkdownAr
       // Image
       const closingBracket = block.indexOf("](");
       const alt = block.slice(2, closingBracket);
-      const url = block.slice(closingBracket + 2, -1);
-      elements.push(
-        <figure key={blockKey} className="my-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={url}
-            alt={alt || "Resource illustration"}
-            className="w-full max-h-[500px] object-contain bg-slate-50"
-            loading="lazy"
-          />
-          {alt ? (
-            <figcaption className="border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-center text-xs text-slate-600">
-              {alt}
-            </figcaption>
-          ) : null}
-        </figure>
-      );
+      const rawUrl = block.slice(closingBracket + 2, -1);
+      const safeImg = sanitizeMarkdownUrl(rawUrl, false);
+      if (safeImg) {
+        elements.push(
+          <figure key={blockKey} className="my-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={safeImg}
+              alt={alt || "Resource illustration"}
+              className="w-full max-h-[500px] object-contain bg-slate-50"
+              loading="lazy"
+            />
+            {alt ? (
+              <figcaption className="border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-center text-xs text-slate-600">
+                {alt}
+              </figcaption>
+            ) : null}
+          </figure>
+        );
+      }
     }
 
     lastIndex = blockRegex.lastIndex;

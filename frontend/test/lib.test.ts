@@ -3,6 +3,8 @@ import { safeNext, firstParam } from "@/lib/auth";
 import { describeError, isApiError, isNetworkError, isAuthError } from "@/lib/errors";
 import { formatPrice, formatMoney, formatCountdown } from "@/lib/format";
 import { ApiError } from "@/lib/api";
+import { sanitizeAnalyticsParams } from "@/lib/analytics";
+import { sanitizeMarkdownUrl } from "@/components/ui/MarkdownArticleViewer";
 
 describe("safeNext (open-redirect guard)", () => {
   it("allows internal absolute paths", () => {
@@ -84,5 +86,34 @@ describe("money formatting", () => {
   it("formatMoney always renders a number, never Free", () => {
     expect(formatMoney(0)).not.toBe("Free");
     expect(formatMoney(0)).toContain("0");
+  });
+});
+
+describe("analytics PII sanitizer", () => {
+  it("strips email, phone, token, password, and undefined values", () => {
+    expect(
+      sanitizeAnalyticsParams({
+        course_id: "c1",
+        value: 499,
+        email: "leak@example.com",
+        token: "secret",
+        password: "pw",
+        mobile: "9999999999",
+        optionalField: undefined,
+      }),
+    ).toEqual({
+      course_id: "c1",
+      value: 499,
+    });
+  });
+});
+
+describe("markdown URL sanitizer", () => {
+  it("allows safe protocols and rejects javascript/data XSS URLs", () => {
+    expect(sanitizeMarkdownUrl("https://www.edualttech.com/courses")).toBe("https://www.edualttech.com/courses");
+    expect(sanitizeMarkdownUrl("/dashboard/courses/ai")).toBe("/dashboard/courses/ai");
+    expect(sanitizeMarkdownUrl("mailto:hello@edualttech.com", true)).toBe("mailto:hello@edualttech.com");
+    expect(sanitizeMarkdownUrl("javascript:alert(1)", true)).toBeNull();
+    expect(sanitizeMarkdownUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiPost } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
+import ProfileView from "./ProfileView";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { formatDate } from "@/lib/format";
 import Button, { buttonClass } from "@/components/ui/Button";
@@ -14,7 +15,6 @@ import type { Me } from "@/lib/app-types";
 export default function SettingsView() {
   const { user, loading, refresh, signOut } = useAuth();
   const router = useRouter();
-
   const [lifecycleBusy, setLifecycleBusy] = useState(false);
 
   if (loading || !user) return <Spinner label="Loading settings…" />;
@@ -51,35 +51,18 @@ export default function SettingsView() {
   const archived = Boolean(user.deactivationScheduledAt) && user.isActive;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
+    <div className="mx-auto max-w-5xl space-y-10">
       <header>
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Account settings</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Settings</h1>
         <p className="mt-2 text-[15px] text-muted">
-          Manage your account details; update your learning profile on its page.
+          Update your profile details, upload your mentor resume, and manage your account settings.
         </p>
       </header>
 
-      <section className="border-y border-rule bg-paper px-5 py-6 sm:px-7">
-        <h2 className="font-display text-lg font-semibold text-ink">Account</h2>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm font-semibold text-ink-2">Email</dt>
-            <dd className="mt-1 text-[15px] text-muted">{user.email}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-semibold text-ink-2">Account type</dt>
-            <dd className="mt-1 text-[15px] text-muted">{user.role === "ADMIN" ? "Administrator" : "Member"}</dd>
-          </div>
-        </dl>
-        <p className="mt-4 text-sm text-muted">
-          Personal details and your learning profile are on the{" "}
-          <Link href="/dashboard/profile" className="font-semibold text-brand-700 hover:underline">
-            profile page
-          </Link>
-          .
-        </p>
-      </section>
+      {/* Profile + Bio + Resume (Unified per spec) */}
+      <ProfileView embedded />
 
+      {/* Account Lifecycle */}
       <section className="border-y border-rule bg-paper px-5 py-6 sm:px-7">
         <h2 className="font-display text-lg font-semibold text-ink">Account status</h2>
 
@@ -118,19 +101,17 @@ export default function SettingsView() {
           )}
           {!archived && user.isActive && (
             <Button size="sm" variant="secondary" loading={lifecycleBusy} onClick={() => void runLifecycle("archive")}>
-              Archive account
+              Archive account (30 days)
             </Button>
           )}
           {user.isActive && (
-            <button
-              type="button"
-              className={buttonClass("ghost", "sm")}
-              disabled={lifecycleBusy}
-              onClick={() => void runLifecycle("deactivate")}
-            >
-              Deactivate account
-            </button>
+            <Button size="sm" variant="danger" loading={lifecycleBusy} onClick={() => void runLifecycle("deactivate")}>
+              Deactivate now
+            </Button>
           )}
+          <Link href="/dashboard" className={buttonClass("ghost", "sm")}>
+            Back to dashboard
+          </Link>
         </div>
       </section>
     </div>

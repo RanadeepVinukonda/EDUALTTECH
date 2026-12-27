@@ -198,7 +198,7 @@ export default function StructuredResourceLibrary({
                       className={cn(
                         "group relative flex h-full w-full cursor-pointer flex-col justify-between rounded-2xl border p-5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2",
                         active
-                          ? "border-[#025926] bg-[#ffffff] shadow-elev2 ring-2 ring-[#025926]/15"
+                          ? "border-brand-700 bg-white shadow-elev2 ring-2 ring-brand-700/15"
                           : "border-rule bg-[#ffffff]/80 shadow-elev1 hover:-translate-y-0.5 hover:border-brand-300 hover:bg-[#ffffff] hover:shadow-elev2",
                       )}
                     >
@@ -207,7 +207,7 @@ export default function StructuredResourceLibrary({
                           className={cn(
                             "inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors",
                             active
-                              ? "border-[#025926] bg-[#025926] text-white"
+                              ? "border-brand-700 bg-brand-700 text-white"
                               : "border-brand-200 bg-brand-50 text-brand-700 group-hover:border-brand-300",
                           )}
                         >
@@ -229,7 +229,7 @@ export default function StructuredResourceLibrary({
                         <h2
                           className={cn(
                             "font-display text-base font-semibold leading-snug transition-colors",
-                            active ? "text-[#025926]" : "text-ink group-hover:text-brand-800",
+                            active ? "text-brand-700" : "text-ink group-hover:text-brand-800",
                           )}
                         >
                           {category.name}
@@ -257,8 +257,8 @@ export default function StructuredResourceLibrary({
                 transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                 className="space-y-10"
               >
-                {/* Solid Brand-Green Active Path Banner */}
-                <header className="overflow-hidden rounded-3xl bg-[#025926] p-6 text-white shadow-elev2 sm:p-8">
+                {/* Midnight Sapphire Active Path Banner */}
+                <header className="overflow-hidden rounded-3xl bg-brand-900 p-6 text-white shadow-elev2 sm:p-8">
                   <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
                     <div className="max-w-2xl">
                       <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white">
@@ -283,7 +283,7 @@ export default function StructuredResourceLibrary({
                       <div className="shrink-0">
                         <Link
                           href={`/resources/${firstArticle.slug}`}
-                          className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#ffffff] px-5 text-sm font-semibold text-[#025926] shadow-sm transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                          className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           Start Lesson 1.01
                           <ArrowForward sx={{ fontSize: 16 }} aria-hidden />
@@ -304,7 +304,7 @@ export default function StructuredResourceLibrary({
                       <div className="flex items-start gap-4">
                         <span
                           aria-hidden="true"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#025926] font-mono text-xs font-bold text-white shadow-elev1"
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-700 font-mono text-xs font-bold text-white shadow-elev1"
                         >
                           {String(chapterIndex + 1).padStart(2, "0")}
                         </span>
@@ -345,7 +345,7 @@ export default function StructuredResourceLibrary({
                                   </span>
                                 </div>
 
-                                <h4 className="mt-4 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-[#025926]">
+                                <h4 className="mt-4 font-display text-base font-semibold leading-snug text-ink transition-colors group-hover:text-brand-700">
                                   {article.title}
                                 </h4>
 
@@ -355,7 +355,7 @@ export default function StructuredResourceLibrary({
                                   </p>
                                 )}
 
-                                <div className="mt-5 flex items-center justify-between border-t border-rule/70 pt-3.5 text-xs font-semibold text-brand-700 group-hover:text-[#025926]">
+                                <div className="mt-5 flex items-center justify-between border-t border-rule/70 pt-3.5 text-xs font-semibold text-brand-700 group-hover:text-brand-700">
                                   <span>Read tutorial</span>
                                   <ArrowForward
                                     sx={{ fontSize: 15 }}

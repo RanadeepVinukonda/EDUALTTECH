@@ -389,7 +389,7 @@ export default function YouEducationModel() {
         </div>
 
         {/* Bottom Tagline Manifesto Banner: Hallmark High Contrast */}
-        <div className="mt-8 rounded-3xl border border-brand-800 bg-gradient-to-r from-brand-950 via-brand-900 to-emerald-950 p-7 sm:p-10 text-white shadow-md">
+        <div className="mt-8 rounded-3xl border border-brand-800 bg-gradient-to-r from-brand-950 via-brand-900 to-ink-950 p-7 sm:p-10 text-white shadow-md">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="max-w-2xl space-y-2">
               <span className="text-xs font-mono font-semibold uppercase tracking-widest text-brand-300">

@@ -70,23 +70,26 @@ function craftNote(member: TeamMember): string {
 
 export default function TeamShowcase({
   showHeader = true,
+  members,
 }: {
   showHeader?: boolean;
+  members?: TeamMember[];
 }) {
+  const roster = members && members.length > 0 ? members : TEAM;
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const reduceMotion = useReducedMotion();
 
-  const selectedMember = selectedIndex !== null ? TEAM[selectedIndex] : null;
+  const selectedMember = selectedIndex !== null ? roster[selectedIndex] : null;
 
   const openPrev = () => {
     setSelectedIndex((prev) =>
-      prev === null ? 0 : (prev - 1 + TEAM.length) % TEAM.length,
+      prev === null ? 0 : (prev - 1 + roster.length) % roster.length,
     );
   };
 
   const openNext = () => {
     setSelectedIndex((prev) =>
-      prev === null ? 0 : (prev + 1) % TEAM.length,
+      prev === null ? 0 : (prev + 1) % roster.length,
     );
   };
 
@@ -96,7 +99,7 @@ export default function TeamShowcase({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-brand-700">
-              Studio Wall · {TEAM.length} Builders &amp; Mentors
+              Studio Wall · {roster.length} Builders &amp; Mentors
             </p>
             <h2 className="mt-2 max-w-2xl font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
               The people behind EduAltTech.
@@ -125,7 +128,7 @@ export default function TeamShowcase({
         }}
       >
         <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-7 md:grid-cols-4 lg:grid-cols-5">
-          {TEAM.map((member, index) => {
+          {roster.map((member, index) => {
             const isFounder = /founder/i.test(member.title);
             const tilt = reduceMotion ? "" : CARD_TILTS[index % CARD_TILTS.length];
             const offset = reduceMotion ? "" : VERTICAL_OFFSETS[index % VERTICAL_OFFSETS.length];
@@ -246,7 +249,7 @@ export default function TeamShowcase({
 
                 <div className="min-w-0">
                   <span className="font-mono text-xs font-semibold uppercase tracking-widest text-brand-700">
-                    Member {String(selectedIndex + 1).padStart(2, "0")} of {TEAM.length}
+                    Member {String(selectedIndex + 1).padStart(2, "0")} of {roster.length}
                   </span>
                   <h3 className="mt-2 font-display text-3xl font-semibold capitalize text-ink">
                     {selectedMember.name}

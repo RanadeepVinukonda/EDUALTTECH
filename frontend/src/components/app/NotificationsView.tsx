@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { apiGet, apiPost, signalNotificationsChanged } from "@/lib/api";
+import { apiGet, apiPost, apiPut, signalNotificationsChanged } from "@/lib/api";
 import type { NotificationItem } from "@/lib/app-types";
 import { formatDate } from "@/lib/format";
 import { notifyError, notifySuccess } from "@/lib/notify";
@@ -15,6 +15,14 @@ import { buttonClass } from "@/components/ui/Button";
 
 type Filter = "all" | "unread";
 const LIMIT = 20;
+
+interface NotificationPrefs {
+  inAppEnabled: boolean;
+  emailEnabled: boolean;
+  classReminders: boolean;
+  paymentEmails: boolean;
+  applicationEmails: boolean;
+}
 
 export default function NotificationsView() {
   const router = useRouter();
@@ -28,6 +36,8 @@ export default function NotificationsView() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
+  const [savingPref, setSavingPref] = useState<keyof NotificationPrefs | null>(null);
 
   const load = useCallback(
     async (targetPage: number, replace: boolean) => {
@@ -62,7 +72,25 @@ export default function NotificationsView() {
   useEffect(() => {
     if (!ready) return;
     void load(1, true);
+    apiGet<{ preferences: NotificationPrefs }>("/notifications/preferences")
+      .then((res) => setPrefs(res.preferences))
+      .catch(() => undefined);
   }, [load, ready]);
+
+  async function togglePref(key: keyof NotificationPrefs) {
+    if (!prefs || savingPref) return;
+    const nextVal = !prefs[key];
+    setSavingPref(key);
+    try {
+      const res = await apiPut<{ preferences: NotificationPrefs }>("/notifications/preferences", { [key]: nextVal });
+      setPrefs(res.preferences);
+      notifySuccess("Notification preferences saved.");
+    } catch (e) {
+      notifyError(e instanceof Error ? e.message : "Could not save notification preference.");
+    } finally {
+      setSavingPref(null);
+    }
+  }
 
   // Keep the filter in the URL.
   useEffect(() => {
@@ -149,6 +177,36 @@ export default function NotificationsView() {
           )}
         </div>
       </header>
+
+      {prefs && (
+        <details className="rounded-xl border border-rule bg-paper-2/40 px-4 py-3">
+          <summary className="cursor-pointer text-sm font-semibold text-ink">
+            Delivery preferences
+          </summary>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {(
+              [
+                ["inAppEnabled", "In-app notifications"],
+                ["emailEnabled", "Transactional emails"],
+                ["classReminders", "Live class & interview reminders"],
+                ["paymentEmails", "Payment receipts & alerts"],
+                ["applicationEmails", "Mentor application updates"],
+              ] as Array<[keyof NotificationPrefs, string]>
+            ).map(([key, label]) => (
+              <label key={key} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-rule bg-paper px-3 py-2 text-xs font-medium text-ink">
+                <span>{label}</span>
+                <input
+                  type="checkbox"
+                  checked={prefs[key]}
+                  disabled={savingPref === key}
+                  onChange={() => void togglePref(key)}
+                  className="h-4 w-4 accent-brand-600"
+                />
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
 
       {items.length === 0 ? (
         <EmptyState

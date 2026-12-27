@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const { data } = await load(slug);
   const c = data?.course;
-  if (!c) return { title: "Course" };
+  if (!c) return { title: "Course", robots: { index: false, follow: false } };
   const description = c.description.slice(0, 160);
   const keywords = mergeKeywords(
     [c.title, c.domain, c.category, c.level ?? "", c.gradeLevel ?? ""],
@@ -112,8 +112,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(courseJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
 
-      {/* Logo-Matched Solid Green Course Hero (#025926) */}
-      <div className="border-b border-[#02481f] bg-[#025926] text-white">
+      {/* Oxford Slate Course Hero */}
+      <div className="border-b border-ink-700 bg-ink-900 text-white">
         <div className={`${wrap} pt-6`}>
           <nav aria-label="Breadcrumb">
             <ol className="flex flex-wrap items-center gap-1.5 text-sm text-white/85">
@@ -143,7 +143,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
         {/* Course header */}
         <header className={`${wrap} pb-10 pt-7 sm:pb-12 sm:pt-9`}>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-[#024059] px-3 py-1 text-xs font-semibold text-white">
+            <span className="rounded-full bg-brand-600 px-3 py-1 text-xs font-semibold text-white">
               {typeLabel}
             </span>
             {course.domain && (
@@ -183,7 +183,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
               Self-paced
             </span>
             {course.enrolledCount > 0 && (
-              <span className="rounded-lg bg-[#024059] px-3 py-1.5 font-semibold text-white">
+              <span className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white">
                 {course.enrolledCount.toLocaleString()} learners enrolled
               </span>
             )}
@@ -479,14 +479,20 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
               {course.thumbnailUrl ? (
                 <CoverImage src={course.thumbnailUrl} alt={course.title} fallback="" className="h-full w-full object-cover" />
               ) : (
-                <div className="grid h-full w-full place-items-center bg-[#025926] p-6">
+                <div className="grid h-full w-full place-items-center bg-brand-900 p-6">
                   <span className="text-center font-display text-lg font-semibold text-white">{course.title}</span>
                 </div>
               )}
             </div>
 
             <div className="p-5 sm:p-6">
-              <CourseActions courseId={course.id} slug={course.slug} pricePaise={course.pricePaise} currency={course.currency} />
+              <CourseActions
+                courseId={course.id}
+                slug={course.slug}
+                pricePaise={course.pricePaise}
+                currency={course.currency}
+                mentors={course.mentors}
+              />
 
               <dl className="mt-5 divide-y divide-rule border-y border-rule text-sm">
                 {course.enrolledCount > 0 && (

@@ -25,7 +25,7 @@ const MAX_POLL_OPTIONS = 40;
 router.get("/active", optionalAuth, async (req, res) => {
   res.setHeader(
     "Cache-Control",
-    req.user ? "private, no-cache" : "public, max-age=30, s-maxage=60, stale-while-revalidate=120",
+    req.user ? "private, no-cache" : "public, max-age=5, s-maxage=15, stale-while-revalidate=30",
   );
 
   if (!req.user) {
@@ -148,11 +148,11 @@ router.post(
   },
 );
 
-/** Learner suggestion for next course / skill */
+/** Learner suggestion for next course / skill (authenticated community only) */
 router.post(
   "/suggest",
   pollSuggestLimiter,
-  optionalAuth,
+  requireAuth,
   validate({
     body: z.object({
       title: z.string().trim().min(3).max(160),
@@ -250,6 +250,7 @@ const optionInputSchema = z.object({
   domain: z.string().trim().max(80).default("General"),
   difficulty: z.string().trim().max(40).default("Beginner"),
   estimatedDuration: z.string().trim().max(60).optional(),
+  imageUrl: z.string().trim().max(1000).nullable().optional(),
   outcomes: z.array(z.string().trim().min(1).max(160)).max(10).default([]),
 });
 
@@ -288,6 +289,7 @@ router.post(
             domain: opt.domain,
             difficulty: opt.difficulty,
             estimatedDuration: opt.estimatedDuration ?? null,
+            imageUrl: opt.imageUrl?.trim() || null,
             outcomes: opt.outcomes ?? [],
             order: index + 1,
           },
@@ -297,6 +299,7 @@ router.post(
       return poll;
     });
 
+    fastCache.deletePattern("polls:");
     audit(req.user!.id, "poll.created", "coursePoll", created.id, { title: created.title });
     res.status(201).json({ success: true, data: { poll: created } });
   },
@@ -320,6 +323,7 @@ async function updatePoll(req: Request<{ id: string }>, res: Response) {
     where: { id: req.params.id },
     data: input as never,
   });
+  fastCache.deletePattern("polls:");
   audit(req.user!.id, "poll.updated", "coursePoll", poll.id);
   res.json({ success: true, data: { poll } });
 }
@@ -355,7 +359,7 @@ router.post(
       },
     });
 
-    // Notify all active learners about the new poll
+    // Notify active learners about the new poll cleanly (in-app only to avoid broadcast email bursts)
     const learners = await prisma.user.findMany({
       where: { role: "USER", deactivatedAt: null },
       select: { id: true },
@@ -363,16 +367,19 @@ router.post(
     });
 
     if (learners.length > 0) {
-      await prisma.notification.createMany({
-        data: learners.map((l) => ({
-          recipientId: l.id,
-          senderId: req.user!.id,
-          title: "New Course Poll is Live!",
-          body: `Vote now on "${poll.title}". Have your say on which course we build next!`,
-        })),
+      const { dispatchNotificationEvent } = await import("../../services/notifications.service.js");
+      await dispatchNotificationEvent({
+        eventType: "announcement.published",
+        recipients: learners.map((l) => ({ userId: l.id })),
+        senderId: req.user!.id,
+        title: "New Course Poll is Live!",
+        body: `Vote now on "${poll.title}". Have your say on which course we build next!`,
+        actionUrl: "/polls",
+        sendEmail: false,
       }).catch(() => undefined);
     }
 
+    fastCache.deletePattern("polls:");
     audit(req.user!.id, "poll.published", "coursePoll", poll.id, {
       title: poll.title,
       notifiedLearners: learners.length,
@@ -394,11 +401,13 @@ router.post("/admin/options/:optionId/mark-winner", async (req, res) => {
     where: { id: req.params.optionId },
     data: { isWinner: true },
   });
+  fastCache.deletePattern("polls:");
   res.json({ success: true, data: { option } });
 });
 
 router.delete("/admin/polls/:id", async (req, res) => {
   await prisma.coursePoll.delete({ where: { id: req.params.id } });
+  fastCache.deletePattern("polls:");
   audit(req.user!.id, "poll.deleted", "coursePoll", req.params.id);
   res.json({ success: true, data: { ok: true } });
 });
@@ -423,11 +432,13 @@ router.post(
         domain: input.domain,
         difficulty: input.difficulty,
         estimatedDuration: input.estimatedDuration ?? null,
+        imageUrl: input.imageUrl?.trim() || null,
         outcomes: input.outcomes,
         order: (last?.order ?? 0) + 1,
       },
     });
 
+    fastCache.deletePattern("polls:");
     res.status(201).json({ success: true, data: { option } });
   },
 );
@@ -441,6 +452,7 @@ router.patch(
       category: z.string().trim().max(80).optional(),
       domain: z.string().trim().max(80).optional(),
       difficulty: z.string().trim().max(40).optional(),
+      imageUrl: z.string().trim().max(1000).nullable().optional(),
       isWinner: z.boolean().optional(),
     }),
   }),
@@ -450,6 +462,7 @@ router.patch(
       where: { id: req.params.optionId },
       data: input as never,
     });
+    fastCache.deletePattern("polls:");
     res.json({ success: true, data: { option } });
   },
 );
@@ -491,6 +504,7 @@ router.post("/admin/options/:optionId/convert-to-course", async (req, res) => {
         category: option.category || "General",
         domain: option.domain || "General",
         level: option.difficulty || "Beginner",
+        thumbnailUrl: option.imageUrl ?? null,
         status: "DRAFT",
         pricePaise: 0,
         learningOutcomes: option.outcomes.length > 0 ? option.outcomes : ["Course outcomes defined by community demand."],
@@ -506,6 +520,7 @@ router.post("/admin/options/:optionId/convert-to-course", async (req, res) => {
     return created;
   });
 
+  fastCache.deletePattern("polls:");
   audit(req.user!.id, "pollOption.convertedToCourse", "course", course.id, {
     pollId: option.pollId,
     optionId: option.id,

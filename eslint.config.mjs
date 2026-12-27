@@ -9,7 +9,9 @@ export default tseslint.config(
     ignores: [
       "**/node_modules/**",
       "**/.next/**",
+      "**/.wrangler/**",
       "**/dist/**",
+      "**/dist-worker/**",
       "backend/prisma/**",
       "**/*.d.ts",
     ],

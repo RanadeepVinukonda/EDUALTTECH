@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
+import { dispatchNotificationEvent } from "../../services/notifications.service.js";
 import { requireAuth } from "../../middlewares/auth.js";
 import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
@@ -29,16 +30,21 @@ async function memberConversation(conversationId: string, user: { id: string; ro
   return conversation;
 }
 
-// Find-or-create the thread between the calling mentor and a learner in a course.
+// Find-or-create the thread between a course's learner and their mentor.
+// Both course staff (messaging a learner) and an active learner (messaging
+// their assigned course mentor) can open the conversation cleanly.
 router.post(
   "/conversations",
   requireAuth,
-  validate({ body: z.object({ courseId: z.string().min(1), learnerUserId: z.string().min(1) }) }),
+  validate({ body: z.object({ courseId: z.string().min(1), learnerUserId: z.string().min(1).optional() }) }),
   async (req, res) => {
-    const { courseId, learnerUserId } = body<{ courseId: string; learnerUserId: string }>(req);
+    const { courseId, learnerUserId: requestedLearnerId } = body<{ courseId: string; learnerUserId?: string }>(req);
 
     const access = await getCourseAccess(courseId, req.user!);
-    if (!access.isStaff) throw ApiError.forbidden("Only course staff can message learners");
+    if (!access.canRead) throw ApiError.forbidden("You are not part of this course");
+
+    const learnerUserId = access.isStaff ? requestedLearnerId : req.user!.id;
+    if (!learnerUserId) throw ApiError.badRequest("learnerUserId is required");
 
     const participant = await prisma.courseParticipant.findUnique({
       where: { courseId_userId: { courseId, userId: learnerUserId } },
@@ -48,10 +54,15 @@ router.post(
       throw ApiError.badRequest("That learner is not active in this course");
     }
 
+    const mentorUserId = participant.mentorUserId ?? (access.isStaff ? req.user!.id : null);
+    if (!mentorUserId) {
+      throw ApiError.badRequest("No mentor is assigned to this course yet");
+    }
+
     const conversation = await prisma.conversation.upsert({
       where: { courseId_learnerUserId: { courseId, learnerUserId } },
       update: {},
-      create: { courseId, learnerUserId, mentorUserId: participant.mentorUserId ?? req.user!.id },
+      create: { courseId, learnerUserId, mentorUserId },
       include: {
         course: { select: { id: true, slug: true, title: true, thumbnailUrl: true } },
         learner: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
@@ -148,14 +159,15 @@ router.post(
     });
 
     const counterpartId = conversation.learnerUserId === req.user!.id ? conversation.mentorUserId : conversation.learnerUserId;
-    await prisma.notification.create({
-      data: {
-        recipientId: counterpartId,
-        senderId: req.user!.id,
-        title: "New message",
-        body: text.slice(0, 140),
-        courseId: conversation.courseId,
-      },
+    await dispatchNotificationEvent({
+      eventType: "mentor.replied",
+      recipients: [{ userId: counterpartId }],
+      senderId: req.user!.id,
+      courseId: conversation.courseId,
+      title: "New message",
+      body: text.slice(0, 140),
+      actionUrl: `/dashboard/messages?conversation=${conversation.id}`,
+      sendEmail: true,
     });
 
     res.status(201).json({ success: true, data: { message } });

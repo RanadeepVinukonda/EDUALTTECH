@@ -133,6 +133,8 @@ model User {
   taughtCourses      Course[]             @relation("CourseCreator")
   createdLessons     Lesson[]
   createdMeetings    LiveMeeting[]
+  oneOnOneMeetings   LiveMeeting[]        @relation("LiveMeetingLearner")
+  courseAnnouncements CourseAnnouncement[]
   ownedResources     Resource[]
   conversationsLearner Conversation[]     @relation("ConversationLearner")
   conversationsMentor  Conversation[]     @relation("ConversationMentor")
@@ -147,6 +149,9 @@ model User {
   resourceBookmarks  ResourceBookmark[]   @relation("UserResourceBookmarks")
   createdPolls       CoursePoll[]         @relation("PollCreator")
   pollVotes          PollVote[]           @relation("UserPollVotes")
+  notificationPreference NotificationPreference?
+  notificationDeliveries NotificationDelivery[] @relation("UserNotificationDeliveries")
+  settlementsReceived    SettlementRecord[]     @relation("MentorSettlements")
 
   @@index([role])
 }
@@ -212,6 +217,7 @@ model Course {
   lessons              Lesson[]
   participants         CourseParticipant[]
   meetings             LiveMeeting[]
+  announcements        CourseAnnouncement[]
   resources            Resource[]
   applications         MentorApplication[]
   orders               Order[]
@@ -384,28 +390,47 @@ model MentorApplication {
 // ────────────────────────────────────────────────────────────────────
 
 model LiveMeeting {
-  id          String   @id @default(cuid())
-  courseId    String
-  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  chapterId   String?
-  chapter     Chapter? @relation(fields: [chapterId], references: [id], onDelete: SetNull)
-  topicId     String?
-  topic       Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
-  lessonId    String?
-  lesson      Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
-  title       String
-  description String?
-  scheduledAt DateTime
-  durationMin Int      @default(60)
-  meetingUrl  String
+  id            String   @id @default(cuid())
+  courseId      String
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  chapterId     String?
+  chapter       Chapter? @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  topicId       String?
+  topic         Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  lessonId      String?
+  lesson        Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  title         String
+  description   String?
+  scheduledAt   DateTime
+  durationMin   Int      @default(60)
+  meetingUrl    String?
+  isLinkShared  Boolean  @default(false)
+  sessionKind   String   @default("COHORT_CLASS") // COHORT_CLASS | ONE_ON_ONE
+  learnerUserId String?
+  learner       User?    @relation("LiveMeetingLearner", fields: [learnerUserId], references: [id], onDelete: SetNull)
   recordingPath String? // private bucket key for a past session's recording
-  createdById String
-  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now())
+  createdById   String
+  createdBy     User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
 
   @@index([courseId, scheduledAt])
+  @@index([learnerUserId, scheduledAt])
   @@index([topicId])
   @@index([lessonId])
+}
+
+model CourseAnnouncement {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([courseId, createdAt])
+  @@index([authorId])
 }
 
 // File/link attachments. Private files live in the private bucket behind
@@ -483,14 +508,55 @@ model Notification {
   sender      User?    @relation("NotificationSender", fields: [senderId], references: [id], onDelete: SetNull)
   title       String
   body        String
+  eventType   String?
+  actionUrl   String?
   courseId    String?
   course      Course?  @relation(fields: [courseId], references: [id], onDelete: Cascade)
   readAt      DateTime?
   createdAt   DateTime @default(now())
 
+  deliveries  NotificationDelivery[]
+
   @@index([recipientId, createdAt])
   @@index([recipientId, readAt])
   @@index([courseId])
+}
+
+model NotificationPreference {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inAppEnabled      Boolean  @default(true)
+  emailEnabled      Boolean  @default(true)
+  classReminders    Boolean  @default(true)
+  paymentEmails     Boolean  @default(true)
+  applicationEmails Boolean  @default(true)
+  marketingEmails   Boolean  @default(false)
+  updatedAt         DateTime @updatedAt
+}
+
+model NotificationDelivery {
+  id             String        @id @default(cuid())
+  notificationId String?
+  notification   Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  recipientId    String?
+  recipient      User?         @relation("UserNotificationDeliveries", fields: [recipientId], references: [id], onDelete: SetNull)
+  recipientEmail String
+  eventType      String
+  channel        String        @default("EMAIL")
+  status         String        @default("PENDING")
+  provider       String?
+  attempts       Int           @default(0)
+  idempotencyKey String        @unique
+  lastError      String?
+  payload        Json?
+  sentAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([recipientId, createdAt])
+  @@index([eventType, createdAt])
 }
 
 // Important admin actions. actorId nullable + SetNull: deactivating a user
@@ -520,8 +586,14 @@ model Order {
   user            User        @relation(fields: [userId], references: [id])
   courseId        String
   course          Course      @relation(fields: [courseId], references: [id])
-  amountPaise     Int // snapshot of Course.pricePaise at purchase time - immutable
-  currency        String      @default("INR")
+  amountPaise         Int // snapshot of Course.pricePaise at purchase time - immutable
+  grossAmountPaise    Int?
+  platformFeePaise    Int?
+  mentorSharePaise    Int?
+  gatewayFeePaise     Int?
+  refundedAmountPaise Int?
+  refundedAt          DateTime?
+  currency            String      @default("INR")
   status          OrderStatus @default(CREATED)
   mentorUserId    String? // learner-chosen mentor at checkout; seat re-checked at fulfilment
 
@@ -838,6 +910,7 @@ model PollOption {
   domain            String     @default("General")
   difficulty        String?    @default("Beginner")
   estimatedDuration String?
+  imageUrl          String?
   outcomes          String[]   @default([])
   voteCount         Int        @default(0)
   isWinner          Boolean    @default(false)
@@ -864,4 +937,42 @@ model PollVote {
   updatedAt    DateTime   @updatedAt
 
   @@unique([pollId, userId])
+}
+
+// ────────────────────────────────────────────────────────────────────
+// Mentor settlements & business funnel analytics (non-PII)
+// ────────────────────────────────────────────────────────────────────
+
+model SettlementRecord {
+  id            String    @id @default(cuid())
+  mentorUserId  String
+  mentor        User      @relation("MentorSettlements", fields: [mentorUserId], references: [id], onDelete: Cascade)
+  courseId      String?
+  amountPaise   Int
+  currency      String    @default("INR")
+  status        String    @default("PENDING") // PENDING | PAID | CANCELLED
+  referenceNote String?
+  periodStart   DateTime?
+  periodEnd     DateTime?
+  paidAt        DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([mentorUserId, status])
+  @@index([status, createdAt])
+}
+
+model AnalyticsEvent {
+  id          String   @id @default(cuid())
+  eventName   String
+  courseId    String?
+  mentorId    String?
+  userId      String?
+  sessionHash String?
+  meta        Json?
+  createdAt   DateTime @default(now())
+
+  @@index([eventName, createdAt])
+  @@index([courseId, eventName, createdAt])
 }

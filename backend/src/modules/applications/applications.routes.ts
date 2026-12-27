@@ -3,7 +3,9 @@ import { z } from "zod";
 import { prisma } from "../../lib/prisma.js";
 import { config } from "../../config/env.js";
 import { uploadPrivate, signedUrl, assertUploadable, contentTypeFor, removePrivate } from "../../lib/storage.js";
-import { sendEmail, layout, escapeHtml } from "../../lib/email.js";
+import { escapeHtml } from "../../lib/email.js";
+import { dispatchNotificationEvent } from "../../services/notifications.service.js";
+import { trackBusinessEvent } from "../../services/analytics.service.js";
 import { audit } from "../../lib/audit.js";
 import { formatDateTime } from "../../lib/time.js";
 import { requireAuth, requireRole } from "../../middlewares/auth.js";
@@ -104,6 +106,38 @@ router.post(
     });
 
     audit(userId, "application.submitted", "mentorApplication", application.id, { courseId: input.courseId });
+
+    const admins = await prisma.user.findMany({ where: { role: "ADMIN", deactivatedAt: null }, select: { id: true, email: true } });
+    await Promise.all([
+      trackBusinessEvent({ eventName: "application_submit", courseId: application.courseId, userId }),
+      dispatchNotificationEvent({
+        eventType: "application.submitted",
+        recipients: [{ userId }],
+        courseId: application.courseId,
+        title: "Mentor application received",
+        body: `Your mentor application for ${application.course.title} has been submitted for review.`,
+        actionUrl: `/dashboard/mentor/applications/${application.id}`,
+        emailSubject: `Mentor application received - ${application.course.title}`,
+        emailTitle: "Application received",
+        emailIntroHtml: `Thanks for applying to mentor <strong>${escapeHtml(application.course.title)}</strong>. Our team will review your profile shortly.`,
+        emailCtaLabel: "View application",
+        idempotencyScope: `app-submit:${application.id}`,
+      }),
+      admins.length > 0
+        ? dispatchNotificationEvent({
+            eventType: "admin.alert",
+            recipients: admins.map((a) => ({ userId: a.id, email: a.email })),
+            senderId: userId,
+            courseId: application.courseId,
+            title: "New mentor application",
+            body: `${application.user.firstName} ${application.user.lastName} applied to mentor ${application.course.title}.`,
+            actionUrl: "/dashboard/admin/applications",
+            emailSubject: `New mentor application: ${application.course.title}`,
+            idempotencyScope: `admin-app-submit:${application.id}`,
+          })
+        : Promise.resolve(),
+    ]);
+
     res.status(201).json({ success: true, data: { application } });
   },
 );
@@ -147,8 +181,11 @@ router.get("/", requireAuth, requireRole("ADMIN"), validate({ query: z.object({
   const [total, applications] = await Promise.all([
     prisma.mentorApplication.count({ where }),
     prisma.mentorApplication.findMany({
-      where, orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit, take: limit, include: includeFull,
+      where,
+      orderBy: [{ course: { title: "asc" } }, { createdAt: "desc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+      include: includeFull,
     }),
   ]);
   res.json({ success: true, data: { applications, total, page, limit, hasMore: page * limit < total } });
@@ -157,7 +194,7 @@ router.get("/", requireAuth, requireRole("ADMIN"), validate({ query: z.object({
 // ── Review state machine ───────────────────────────────────────────
 
 const TRANSITIONS: Record<string, string[]> = {
-  SUBMITTED: ["UNDER_REVIEW", "INTERVIEW_SCHEDULED", "REJECTED"],
+  SUBMITTED: ["UNDER_REVIEW", "INTERVIEW_SCHEDULED", "ACCEPTED", "REJECTED"],
   UNDER_REVIEW: ["INTERVIEW_SCHEDULED", "ACCEPTED", "REJECTED"],
   INTERVIEW_SCHEDULED: ["INTERVIEW_SCHEDULED", "ACCEPTED", "REJECTED"],
   ACCEPTED: [],
@@ -246,44 +283,39 @@ router.post(
       });
     });
 
-    await prisma.notification.create({
-      data: {
-        recipientId: application.userId,
-        title:
-          action === "ACCEPTED" ? "You're hired as a mentor!" :
-          action === "INTERVIEW_SCHEDULED" ? (isReschedule ? "Interview rescheduled" : "Interview scheduled") :
-          "Mentor application update",
-        body:
-          action === "ACCEPTED"
-            ? `Congratulations - you are now a mentor for ${application.course.title}.`
-            : action === "INTERVIEW_SCHEDULED"
-              ? `Your interview for ${application.course.title} has been ${isReschedule ? "rescheduled" : "scheduled"}${interviewAt ? ` for ${formatDateTime(interviewAt)}` : ""}.`
-              : `Your application for ${application.course.title} moved to ${action.replace("_", " ").toLowerCase()}.`,
-        courseId: application.courseId,
-      },
-    });
-
     const whenInterview = interviewAt ?? application.interviewAt ?? null;
     const joinLink = interviewUrl ?? application.interviewUrl ?? null;
     const viewLink = `${config.appBaseUrl}/dashboard/mentor/applications/${application.id}`;
     const interviewEmail = action === "INTERVIEW_SCHEDULED";
 
-    await sendEmail({
-      to: application.user.email,
-      subject: interviewEmail
+    await dispatchNotificationEvent({
+      eventType: interviewEmail ? "meeting.scheduled" : "application.reviewed",
+      recipients: [{ userId: application.userId, email: application.user.email, firstName: application.user.firstName }],
+      senderId: req.user!.id,
+      courseId: application.courseId,
+      title:
+        action === "ACCEPTED" ? "You're hired as a mentor!" :
+        interviewEmail ? (isReschedule ? "Interview rescheduled" : "Interview scheduled") :
+        "Mentor application update",
+      body:
+        action === "ACCEPTED"
+          ? `Congratulations - you are now a mentor for ${application.course.title}.`
+          : interviewEmail
+            ? `Your interview for ${application.course.title} has been ${isReschedule ? "rescheduled" : "scheduled"}${interviewAt ? ` for ${formatDateTime(interviewAt)}` : ""}.`
+            : `Your application for ${application.course.title} moved to ${action.replace("_", " ").toLowerCase()}.`,
+      actionUrl: interviewEmail ? joinLink ?? viewLink : viewLink,
+      emailSubject: interviewEmail
         ? `Interview ${isReschedule ? "rescheduled" : "scheduled"} - ${application.course.title}`
         : `Your EduAltTech mentor application - ${action.replace("_", " ").toLowerCase()}`,
-      html: layout(
-        interviewEmail ? `Interview ${isReschedule ? "rescheduled" : "scheduled"}` : "Application update",
-        interviewEmail
-          ? `Your mentor interview for <strong>${escapeHtml(application.course.title)}</strong> is ${isReschedule ? "rescheduled" : "scheduled"}${
-              whenInterview ? ` for <strong>${escapeHtml(formatDateTime(whenInterview))}</strong>` : ""
-            }. Join on time using the button below - your interview window opens at the scheduled time.`
-          : `Your mentor application for <strong>${escapeHtml(application.course.title)}</strong> is now <strong>${escapeHtml(action.replace("_", " ").toLowerCase())}</strong>.`,
-        interviewEmail ? (joinLink ? "Join interview" : "View your application") : "View your applications",
-        interviewEmail ? joinLink ?? viewLink : viewLink,
-      ),
-    }).catch(() => false);
+      emailTitle: interviewEmail ? `Interview ${isReschedule ? "rescheduled" : "scheduled"}` : "Application update",
+      emailIntroHtml: interviewEmail
+        ? `Your mentor interview for <strong>${escapeHtml(application.course.title)}</strong> is ${isReschedule ? "rescheduled" : "scheduled"}${
+            whenInterview ? ` for <strong>${escapeHtml(formatDateTime(whenInterview))}</strong>` : ""
+          }. Join on time using the button below - your interview window opens at the scheduled time.`
+        : `Your mentor application for <strong>${escapeHtml(application.course.title)}</strong> is now <strong>${escapeHtml(action.replace("_", " ").toLowerCase())}</strong>.`,
+      emailCtaLabel: interviewEmail ? (joinLink ? "Join interview" : "View your application") : "View your applications",
+      idempotencyScope: `app-review:${application.id}:${action}:${Date.now()}`,
+    });
 
     audit(req.user!.id, `application.${action.toLowerCase()}`, "mentorApplication", application.id, {
       courseId: application.courseId,

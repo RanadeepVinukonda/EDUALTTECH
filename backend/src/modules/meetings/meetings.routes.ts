@@ -10,28 +10,21 @@ import { getCourseAccess } from "../../lib/course-access.js";
 import { signedUrl, removePrivate, fileExt } from "../../lib/storage.js";
 import { supabaseAdmin } from "../../lib/supabase.js";
 import { config } from "../../config/env.js";
-import { sendEmailBatch, layout, escapeHtml } from "../../lib/email.js";
+import { escapeHtml } from "../../lib/email.js";
+import { dispatchNotificationEvent } from "../../services/notifications.service.js";
 import { formatDateTime } from "../../lib/time.js";
 
 const router = Router();
-
-/** Emails every active learner in the course (best-effort - never blocks the request). */
-async function emailCourseLearners(courseId: string, subject: string, title: string, intro: string, ctaUrl: string) {
-  const learners = await prisma.courseParticipant.findMany({
-    where: { courseId, role: "LEARNER", status: "ACTIVE" },
-    select: { user: { select: { email: true } } },
-  });
-  await sendEmailBatch(
-    learners.map((l) => ({ to: l.user.email, subject, html: layout(title, intro, "Open course", ctaUrl) })),
-  );
-}
 
 const meetingBody = z.object({
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().max(4000).nullable().optional(),
   scheduledAt: z.coerce.date(),
   durationMin: z.number().int().min(15).max(480).default(60),
-  meetingUrl: z.string().url(),
+  meetingUrl: z.string().url().nullable().optional(),
+  isLinkShared: z.boolean().optional(),
+  sessionKind: z.enum(["COHORT_CLASS", "ONE_ON_ONE"]).default("COHORT_CLASS"),
+  learnerUserId: z.string().nullable().optional(),
   chapterId: z.string().nullable().optional(),
   topicId: z.string().nullable().optional(),
   lessonId: z.string().nullable().optional(),
@@ -106,10 +99,18 @@ router.get("/courses/:courseId/meetings", requireAuth, validate({ query: z.objec
     undefined;
 
   const meetings = await prisma.liveMeeting.findMany({
-    where: { courseId: req.params.courseId, ...(scheduledAt ? { scheduledAt } : {}) },
+    where: {
+      courseId: req.params.courseId,
+      ...(scheduledAt ? { scheduledAt } : {}),
+      // 1-on-1 meetings are visible to course staff or that specific learner only.
+      ...(!access.isStaff
+        ? { OR: [{ sessionKind: "COHORT_CLASS" }, { learnerUserId: req.user!.id }] }
+        : {}),
+    },
     orderBy: { scheduledAt: scope === "past" ? "desc" : "asc" },
     include: {
       createdBy: { select: { firstName: true, lastName: true, avatarUrl: true } },
+      learner: { select: { id: true, firstName: true, lastName: true } },
       chapter: { select: { id: true, title: true } },
       topic: { select: { id: true, title: true } },
       lesson: { select: { id: true, title: true } },
@@ -118,7 +119,13 @@ router.get("/courses/:courseId/meetings", requireAuth, validate({ query: z.objec
   });
   res.json({
     success: true,
-    data: { meetings: meetings.map(({ recordingPath, ...m }) => ({ ...m, hasRecording: Boolean(recordingPath) })) },
+    data: {
+      meetings: meetings.map(({ recordingPath, meetingUrl, ...m }) => ({
+        ...m,
+        meetingUrl: access.isStaff || m.isLinkShared ? meetingUrl : null,
+        hasRecording: Boolean(recordingPath),
+      })),
+    },
   });
 });
 
@@ -137,40 +144,114 @@ router.post("/courses/:courseId/meetings", requireAuth, validate({ body: meeting
   const input = body<z.infer<typeof meetingBody>>(req);
   await assertMeetingLinks(req.params.courseId, input);
 
+  const isLinkShared = input.isLinkShared ?? false;
   const meeting = await prisma.liveMeeting.create({
-    data: { courseId: req.params.courseId, ...input, createdById: req.user!.id },
+    data: {
+      courseId: req.params.courseId,
+      ...input,
+      meetingUrl: input.meetingUrl ?? null,
+      isLinkShared,
+      createdById: req.user!.id,
+    },
   });
 
-  // Notify every active learner in the course (in-app + email).
-  const learners = await prisma.courseParticipant.findMany({
-    where: { courseId: req.params.courseId, role: "LEARNER", status: "ACTIVE" },
-    select: { userId: true },
-  });
+  // Notify either the booked learner (1-on-1) or all active learners in the cohort.
+  const [learners, course] = await Promise.all([
+    prisma.courseParticipant.findMany({
+      where: {
+        courseId: req.params.courseId,
+        role: "LEARNER",
+        status: "ACTIVE",
+        ...(input.sessionKind === "ONE_ON_ONE" && input.learnerUserId ? { userId: input.learnerUserId } : {}),
+      },
+      select: { userId: true, user: { select: { email: true, firstName: true } } },
+    }),
+    prisma.course.findUnique({ where: { id: req.params.courseId }, select: { slug: true, title: true } }),
+  ]);
   if (learners.length > 0) {
-    await prisma.notification.createMany({
-      data: learners.map((l) => ({
-        recipientId: l.userId,
-        title: "New live session scheduled",
-        body: `${meeting.title} - ${formatDateTime(meeting.scheduledAt)}`,
-        courseId: meeting.courseId,
-      })),
+    await dispatchNotificationEvent({
+      eventType: input.sessionKind === "ONE_ON_ONE" ? "one_on_one.booked" : "class.scheduled",
+      recipients: learners.map((l) => ({ userId: l.userId, email: l.user.email, firstName: l.user.firstName })),
+      senderId: req.user!.id,
+      courseId: meeting.courseId,
+      title: input.sessionKind === "ONE_ON_ONE" ? "New 1-on-1 session scheduled" : "New live session scheduled",
+      body: `${meeting.title} - ${formatDateTime(meeting.scheduledAt)}`,
+      actionUrl: course ? `/dashboard/courses/${course.slug}/meetings` : undefined,
+      emailSubject: `New live session: ${meeting.title}`,
+      emailTitle: input.sessionKind === "ONE_ON_ONE" ? "1-on-1 mentorship session scheduled" : "A live session is scheduled",
+      emailIntroHtml: `<strong>${escapeHtml(meeting.title)}</strong>${course ? ` in ${escapeHtml(course.title)}` : ""} is scheduled for ${escapeHtml(formatDateTime(meeting.scheduledAt))}.`,
+      emailCtaLabel: "Open course",
+      idempotencyScope: `meeting-created:${meeting.id}`,
     });
-  }
-
-  const course = await prisma.course.findUnique({ where: { id: req.params.courseId }, select: { slug: true, title: true } });
-  if (course) {
-    await emailCourseLearners(
-      meeting.courseId,
-      `New live session: ${meeting.title}`,
-      "A live session is scheduled",
-      `<strong>${escapeHtml(meeting.title)}</strong> in ${escapeHtml(course.title)} is scheduled for ${escapeHtml(formatDateTime(meeting.scheduledAt))}.`,
-      `${config.appBaseUrl}/dashboard/courses/${course.slug}/meetings`,
-    );
   }
 
   audit(req.user!.id, "meeting.created", "liveMeeting", meeting.id, { courseId: req.params.courseId });
   res.status(201).json({ success: true, data: { meeting } });
 });
+
+// Enrolled learner books a 1-on-1 session with their assigned mentor.
+router.post(
+  "/courses/:courseId/meetings/one-on-one",
+  requireAuth,
+  validate({
+    body: z.object({
+      title: z.string().trim().min(2).max(160),
+      description: z.string().trim().max(2000).nullable().optional(),
+      scheduledAt: z.coerce.date(),
+      durationMin: z.number().int().min(15).max(180).default(30),
+    }),
+  }),
+  async (req, res) => {
+    const access = await getCourseAccess(req.params.courseId, req.user!);
+    if (!access.isLearner) throw ApiError.forbidden("Active course enrollment required to book a 1-on-1 session");
+
+    const participant = await prisma.courseParticipant.findUnique({
+      where: { courseId_userId: { courseId: req.params.courseId, userId: req.user!.id } },
+      select: { mentorUserId: true },
+    });
+    const mentorUserId = participant?.mentorUserId;
+    if (!mentorUserId) throw ApiError.badRequest("No mentor assigned yet for this enrollment");
+
+    const input = body<{ title: string; description?: string | null; scheduledAt: Date; durationMin: number }>(req);
+    const meeting = await prisma.liveMeeting.create({
+      data: {
+        courseId: req.params.courseId,
+        title: input.title,
+        description: input.description ?? null,
+        scheduledAt: input.scheduledAt,
+        durationMin: input.durationMin,
+        meetingUrl: null,
+        isLinkShared: false,
+        sessionKind: "ONE_ON_ONE",
+        learnerUserId: req.user!.id,
+        createdById: req.user!.id,
+      },
+    });
+
+    const [mentor, course] = await Promise.all([
+      prisma.user.findUnique({ where: { id: mentorUserId }, select: { id: true, email: true, firstName: true } }),
+      prisma.course.findUnique({ where: { id: req.params.courseId }, select: { slug: true, title: true } }),
+    ]);
+    if (mentor) {
+      await dispatchNotificationEvent({
+        eventType: "one_on_one.booked",
+        recipients: [{ userId: mentor.id, email: mentor.email, firstName: mentor.firstName }],
+        senderId: req.user!.id,
+        courseId: meeting.courseId,
+        title: `1-on-1 session booked by learner`,
+        body: `${meeting.title} - ${formatDateTime(meeting.scheduledAt)}`,
+        actionUrl: course ? `/dashboard/mentor/courses/${course.slug}` : "/dashboard/mentor",
+        emailSubject: `1-on-1 booked: ${meeting.title}`,
+        emailTitle: "A student booked a 1-on-1 session",
+        emailIntroHtml: `<strong>${escapeHtml(meeting.title)}</strong>${course ? ` for ${escapeHtml(course.title)}` : ""} was requested for ${escapeHtml(formatDateTime(meeting.scheduledAt))}. Add and share your meeting link when ready.`,
+        idempotencyScope: `one-on-one:${meeting.id}`,
+      }).catch(() => undefined);
+    }
+
+    audit(req.user!.id, "meeting.one_on_one.booked", "liveMeeting", meeting.id, { courseId: req.params.courseId });
+    res.status(201).json({ success: true, data: { meeting } });
+  },
+);
 
 router.patch("/meetings/:id", requireAuth, validate({ body: meetingBody.partial() }), async (req, res) => {
   const meeting = await meetingCourse(req.params.id);
@@ -206,14 +287,30 @@ router.post("/meetings/:id/remind", requireAuth, async (req, res) => {
   const access = await getCourseAccess(meeting.courseId, req.user!);
   if (!access.isStaff) throw ApiError.forbidden("Mentor or course-owner access required");
 
-  const course = await prisma.course.findUnique({ where: { id: meeting.courseId }, select: { slug: true, title: true } });
-  await emailCourseLearners(
-    meeting.courseId,
-    `Reminder: ${meeting.title}`,
-    "Your live session is coming up",
-    `<strong>${escapeHtml(meeting.title)}</strong>${course ? ` in ${escapeHtml(course.title)}` : ""} starts at ${escapeHtml(formatDateTime(meeting.scheduledAt))}.`,
-    `${config.appBaseUrl}/dashboard/courses/${course?.slug ?? ""}/meetings`,
-  );
+  const [course, learners] = await Promise.all([
+    prisma.course.findUnique({ where: { id: meeting.courseId }, select: { slug: true, title: true } }),
+    prisma.courseParticipant.findMany({
+      where: { courseId: meeting.courseId, role: "LEARNER", status: "ACTIVE" },
+      select: { userId: true, user: { select: { email: true, firstName: true } } },
+    }),
+  ]);
+  if (learners.length > 0) {
+    await dispatchNotificationEvent({
+      eventType: "class.reminder",
+      recipients: learners.map((l) => ({ userId: l.userId, email: l.user.email, firstName: l.user.firstName })),
+      senderId: req.user!.id,
+      courseId: meeting.courseId,
+      title: `Reminder: ${meeting.title}`,
+      body: `${meeting.title}${course ? ` in ${course.title}` : ""} starts at ${formatDateTime(meeting.scheduledAt)}.`,
+      actionUrl: `/dashboard/courses/${course?.slug ?? ""}/meetings`,
+      emailSubject: `Reminder: ${meeting.title}`,
+      emailTitle: "Your live session is coming up",
+      emailIntroHtml: `<strong>${escapeHtml(meeting.title)}</strong>${course ? ` in ${escapeHtml(course.title)}` : ""} starts at ${escapeHtml(formatDateTime(meeting.scheduledAt))}.`,
+      emailCtaLabel: "Open course",
+      sendInApp: false,
+      idempotencyScope: `manual-remind:${meeting.id}:${Math.floor(Date.now() / 60_000)}`,
+    });
+  }
   audit(req.user!.id, "meeting.reminder.sent", "liveMeeting", meeting.id, { courseId: meeting.courseId });
   res.json({ success: true, data: { ok: true } });
 });

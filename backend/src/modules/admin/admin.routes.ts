@@ -8,6 +8,8 @@ import { ApiError } from "../../utils/ApiError.js";
 import { audit } from "../../lib/audit.js";
 import { getSetting, setSetting, mentorCapacityDefault } from "../../lib/settings.js";
 import { config } from "../../config/env.js";
+import { fastCache } from "../../utils/cache.js";
+import { computeFinancialLedger, computeSupplyDemand } from "../../services/analytics.service.js";
 
 const router = Router();
 router.use(requireAuth, requireRole("ADMIN"));
@@ -54,11 +56,50 @@ router.get("/stats", async (_req, res) => {
 
 router.get("/analytics", validate({ query: z.object({ range: z.enum(["7d", "30d", "90d", "12m"]).default("30d") }) }), async (req, res) => {
   const { range } = req.query as unknown as { range: "7d" | "30d" | "90d" | "12m" };
+  const cacheKey = `analytics:${range}`;
+  const cached = fastCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
   const days = range === "7d" ? 7 : range === "30d" ? 30 : range === "90d" ? 90 : 365;
   const since = new Date(Date.now() - days * 86_400_000);
+  const defaultCapacity = await mentorCapacityDefault();
 
-  const [orders, newUsers, enrollments, topCourses] = await Promise.all([
+  const [
+    orders,
+    allRangeOrders,
+    settlements,
+    newUsers,
+    enrollments,
+    topCourses,
+    publishedCourses,
+    activeParticipants,
+    openPollOptions,
+    userRoleCounts,
+    activeUserCount,
+    appsByStatus,
+    reviewedApps,
+    enrollmentStatusCounts,
+    deliveryStatusCounts,
+    unreadInAppCount,
+    trackedEventsCount,
+  ] = await Promise.all([
     prisma.order.findMany({ where: { status: "PAID", createdAt: { gte: since } }, select: { amountPaise: true, createdAt: true } }),
+    prisma.order.findMany({
+      where: { createdAt: { gte: since } },
+      select: {
+        status: true,
+        amountPaise: true,
+        grossAmountPaise: true,
+        gatewayFeePaise: true,
+        platformFeePaise: true,
+        mentorSharePaise: true,
+        refundedAmountPaise: true,
+      },
+    }),
+    prisma.settlementRecord.findMany({
+      where: { createdAt: { gte: since } },
+      select: { status: true, amountPaise: true },
+    }),
     prisma.user.findMany({ where: { createdAt: { gte: since } }, select: { createdAt: true } }),
     prisma.courseParticipant.findMany({ where: { role: "LEARNER", enrolledAt: { gte: since } }, select: { enrolledAt: true } }),
     prisma.course.findMany({
@@ -70,6 +111,31 @@ router.get("/analytics", validate({ query: z.object({ range: z.enum(["7d", "30d"
       orderBy: { participants: { _count: "desc" } },
       take: 10,
     }),
+    prisma.course.findMany({
+      where: { status: "PUBLISHED" },
+      select: { id: true, title: true, slug: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.courseParticipant.findMany({
+      where: { status: "ACTIVE" },
+      select: { courseId: true, role: true, status: true, capacity: true },
+    }),
+    prisma.pollOption.findMany({
+      where: { poll: { status: "OPEN" }, convertedCourseId: { not: null } },
+      select: { convertedCourseId: true, voteCount: true },
+    }),
+    prisma.user.groupBy({ by: ["role"], _count: true }),
+    prisma.user.count({ where: { isActive: true, deactivatedAt: null } }),
+    prisma.mentorApplication.groupBy({ by: ["status"], _count: true }),
+    prisma.mentorApplication.findMany({
+      where: { reviewedAt: { not: null } },
+      select: { createdAt: true, reviewedAt: true },
+      take: 500,
+    }),
+    prisma.courseParticipant.groupBy({ by: ["status"], where: { role: "LEARNER" }, _count: true }),
+    prisma.notificationDelivery.groupBy({ by: ["status"], _count: true }),
+    prisma.notification.count({ where: { readAt: null } }),
+    prisma.analyticsEvent.count({ where: { createdAt: { gte: since } } }),
   ]);
 
   const bucketKey = (d: Date) => {
@@ -92,14 +158,116 @@ router.get("/analytics", validate({ query: z.object({ range: z.enum(["7d", "30d"
   for (const u of newUsers) bump(bucketKey(u.createdAt), "newUsers", 1);
   for (const e of enrollments) bump(bucketKey(e.enrolledAt), "enrollments", 1);
 
-  res.json({
+  const pollVotesByCourseId = new Map<string, number>();
+  for (const opt of openPollOptions) {
+    if (opt.convertedCourseId) {
+      pollVotesByCourseId.set(
+        opt.convertedCourseId,
+        (pollVotesByCourseId.get(opt.convertedCourseId) ?? 0) + opt.voteCount,
+      );
+    }
+  }
+
+  const supplyDemand = computeSupplyDemand({
+    courses: publishedCourses,
+    participants: activeParticipants,
+    openPollVotesByCourseId: pollVotesByCourseId,
+    defaultCapacity,
+  });
+
+  const financialLedger = computeFinancialLedger(allRangeOrders, settlements);
+
+  let reviewHoursSum = 0;
+  for (const a of reviewedApps) {
+    if (a.reviewedAt) reviewHoursSum += Math.max(0, (a.reviewedAt.getTime() - a.createdAt.getTime()) / 3_600_000);
+  }
+  const avgReviewHours = reviewedApps.length > 0 ? Math.round((reviewHoursSum / reviewedApps.length) * 10) / 10 : 0;
+
+  const enrollmentCounts = Object.fromEntries(enrollmentStatusCounts.map((e) => [e.status, e._count]));
+  const totalLearnersEver = Object.values(enrollmentCounts).reduce((a, b) => a + b, 0);
+  const completedLearners = enrollmentCounts.COMPLETED ?? 0;
+
+  const deliveryCounts = Object.fromEntries(deliveryStatusCounts.map((d) => [d.status, d._count]));
+  const roleMap = Object.fromEntries(userRoleCounts.map((u) => [u.role, u._count]));
+  const activeLearnerSeats = activeParticipants.filter((p) => p.role === "LEARNER").length;
+  const activeMentorSeats = activeParticipants.filter((p) => p.role === "MENTOR").length;
+
+  const payload = {
     success: true,
     data: {
       range,
       series: [...series.entries()].map(([date, v]) => ({ date, ...v })),
       topCourses: topCourses.map((c) => ({ ...c, enrolledCount: c._count.participants, _count: undefined })),
+      usersBreakdown: {
+        total: (roleMap.USER ?? 0) + (roleMap.ADMIN ?? 0),
+        active: activeUserCount,
+        admins: roleMap.ADMIN ?? 0,
+        learners: activeLearnerSeats,
+        mentors: activeMentorSeats,
+      },
+      supplyDemand,
+      applicationsFunnel: {
+        byStatus: Object.fromEntries(appsByStatus.map((a) => [a.status, a._count])),
+        avgReviewHours,
+      },
+      financialLedger,
+      engagement: {
+        completedEnrollments: completedLearners,
+        totalEnrollments: totalLearnersEver,
+        completionRatePct: totalLearnersEver > 0 ? Math.round((completedLearners / totalLearnersEver) * 100) : 0,
+        trackedEvents: trackedEventsCount,
+      },
+      notificationsSummary: {
+        unreadInApp: unreadInAppCount,
+        queued: deliveryCounts.QUEUED ?? 0,
+        pending: deliveryCounts.PENDING ?? 0,
+        sent: deliveryCounts.SENT ?? 0,
+        failed: deliveryCounts.FAILED ?? 0,
+        skipped: deliveryCounts.SKIPPED ?? 0,
+      },
+    },
+  };
+
+  fastCache.set(cacheKey, payload, 60_000);
+  res.json(payload);
+});
+
+router.get("/settlements", validate({ query: z.object({
+  status: z.enum(["PENDING", "PAID", "CANCELLED"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+}) }), async (req, res) => {
+  const { status, page, limit } = req.query as unknown as { status?: string; page: number; limit: number };
+  const where = status ? { status } : {};
+  const [total, settlements] = await Promise.all([
+    prisma.settlementRecord.count({ where }),
+    prisma.settlementRecord.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: { mentor: { select: { id: true, firstName: true, lastName: true, email: true } } },
+    }),
+  ]);
+  res.json({ success: true, data: { settlements, total, page, limit, hasMore: page * limit < total } });
+});
+
+router.post("/settlements/:id/mark-paid", validate({ body: z.object({ referenceNote: z.string().trim().max(240).optional() }) }), async (req, res) => {
+  const { referenceNote } = body<{ referenceNote?: string }>(req);
+  const existing = await prisma.settlementRecord.findUnique({ where: { id: req.params.id } });
+  if (!existing) throw ApiError.notFound("Settlement record not found");
+  const updated = await prisma.settlementRecord.update({
+    where: { id: existing.id },
+    data: {
+      status: "PAID",
+      paidAt: new Date(),
+      createdById: req.user!.id,
+      ...(referenceNote ? { referenceNote } : {}),
     },
   });
+  fastCache.deletePattern("analytics:");
+  audit(req.user!.id, "settlement.marked_paid", "settlementRecord", updated.id, { amountPaise: updated.amountPaise });
+  res.json({ success: true, data: { settlement: updated } });
 });
 
 // ── Users ──────────────────────────────────────────────────────────

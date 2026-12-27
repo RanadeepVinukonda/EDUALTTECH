@@ -1,62 +1,77 @@
 @theme static {
-  --color-paper: oklch(98% 0.006 145);
-  --color-paper-2: oklch(96% 0.008 145);
-  --color-paper-3: oklch(92.5% 0.011 145);
-  --color-ink: oklch(20% 0.018 175);
-  --color-ink-2: oklch(34% 0.018 175);
-  --color-muted: oklch(48% 0.018 165);
-  --color-rule: oklch(87% 0.012 145);
-  --color-accent: oklch(41% 0.13 150);
-  --color-accent-ink: oklch(98% 0.006 145);
-  --color-focus: oklch(37% 0.15 150);
-  --color-error: oklch(52% 0.17 28);
-  --color-success: oklch(41% 0.13 150);
-  --color-danger: oklch(52% 0.17 28);
-  --color-warning: oklch(68% 0.13 78);
+  /* Emerald & Slate Blue Palette (Iconic #038C3E + Oxford/Slate Blue #1B263B / #415A77) */
+  --color-paper: #f7f8f6;
+  --color-paper-2: #ecefed;
+  --color-paper-3: #e0e1dd;
+  --color-ink: #1b263b;
+  --color-ink-2: #415a77;
+  --color-muted: #596878;
+  --color-rule: #d7dcd8;
+
+  /* Primary EdTech Accent — Iconic EduAltTech Emerald (#038C3E / Hover #027232) */
+  --color-accent: #038c3e;
+  --color-accent-ink: #ffffff;
+  --color-focus: #027232;
+
+  /* Semantic Status */
+  --color-error: #dc2626;
+  --color-success: #038c3e;
+  --color-danger: #dc2626;
+  --color-warning: #b45309;
   --color-surface: var(--color-paper);
-  --color-white: var(--color-paper);
+  --color-white: #ffffff;
   --color-black: var(--color-ink);
 
-  --color-brand-50: #f0fff5;
-  --color-brand-100: #d7f5e1;
-  --color-brand-200: #b0e8c5;
-  --color-brand-300: #82d5a0;
-  --color-brand-400: #4fbc75;
+  /* Brand Scale — Iconic Emerald Green (Actions, Key Links, Active Signals) */
+  --color-brand-50: #eaf6ee;
+  --color-brand-100: #d1eedb;
+  --color-brand-200: #a6ddb9;
+  --color-brand-300: #6ac48c;
+  --color-brand-400: #2fa862;
   --color-brand-500: #038c3e;
-  --color-brand-600: #026b2f;
-  --color-brand-700: #025926;
-  --color-brand-800: #034f25;
-  --color-brand-900: #023a1c;
-  --color-brand-950: #012312;
+  --color-brand-600: #038c3e;
+  --color-brand-700: #027232;
+  --color-brand-800: #025926;
+  --color-brand-900: #02431d;
+  --color-brand-950: #012b12;
 
-  --color-ink-100: #e3eef4;
-  --color-ink-200: #bcd5e3;
-  --color-ink-300: #8fb5cc;
-  --color-ink-400: #5c8da8;
-  --color-ink-500: #2f6a8b;
-  --color-ink-600: #124a72;
-  --color-ink-700: #024059;
-  --color-ink-800: #022d41;
-  --color-ink-900: #011c2b;
-  --color-ink-950: #010b11;
+  /* Secondary Track Accent — Scholarly Amber (Creative & Alternate Arts) */
+  --color-warm-50: #fffbeb;
+  --color-warm-100: #fef3c7;
+  --color-warm-200: #fde68a;
+  --color-warm-700: #b45309;
+  --color-warm-900: #78350f;
 
+  /* Slate Blue & Oxford Navy Structural Ramp (Hero, Headers, Surfaces) */
+  --color-ink-100: #e0e1dd;
+  --color-ink-200: #c8d2dc;
+  --color-ink-300: #9fb1c6;
+  --color-ink-400: #778da9;
+  --color-ink-500: #596878;
+  --color-ink-600: #415a77;
+  --color-ink-700: #344a63;
+  --color-ink-800: #1b263b;
+  --color-ink-900: #1b263b;
+  --color-ink-950: #0d1b2a;
+
+  /* Slate Aliases Mapped to Neutral Scale */
   --color-slate-50: var(--color-paper);
   --color-slate-100: var(--color-paper-2);
   --color-slate-200: var(--color-rule);
-  --color-slate-300: oklch(84% 0.016 145);
-  --color-slate-400: oklch(67% 0.018 155);
+  --color-slate-300: #c8d2dc;
+  --color-slate-400: #778da9;
   --color-slate-500: var(--color-muted);
   --color-slate-600: var(--color-ink-2);
   --color-slate-700: var(--color-ink-2);
   --color-slate-800: var(--color-ink);
-  --color-slate-900: oklch(16% 0.018 175);
-  --color-slate-950: oklch(12% 0.016 175);
+  --color-slate-900: #1b263b;
+  --color-slate-950: #0d1b2a;
 
-  --color-m3-100: #b7f0c1;
-  --color-m3-900: #00210e;
-  --color-m3-surface: #f1f6f1;
-  --color-m3-surface-alt: #ebf1ec;
-  --color-m3-outline: #748478;
+  --color-m3-100: #eaf6ee;
+  --color-m3-900: #0d1b2a;
+  --color-m3-surface: #ecefed;
+  --color-m3-surface-alt: #e0e1dd;
+  --color-m3-outline: #596878;
 
   --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -86,14 +101,27 @@
   --radius-card: 0.75rem;
   --radius-pill: 9999px;
 
-  --shadow-elev1: 0 1px 2px oklch(20% 0.01 155 / 0.04);
-  --shadow-elev2: 0 1px 2px oklch(20% 0.01 155 / 0.04), 0 4px 12px oklch(20% 0.01 155 / 0.05);
-  --shadow-elev3: 0 8px 28px oklch(20% 0.01 155 / 0.1);
-  --shadow-soft: 0 4px 16px oklch(20% 0.01 155 / 0.06);
+  --shadow-elev1: 0 1px 2px rgba(27, 38, 59, 0.05);
+  --shadow-elev2: 0 1px 2px rgba(27, 38, 59, 0.05), 0 4px 12px rgba(27, 38, 59, 0.06);
+  --shadow-elev3: 0 10px 30px rgba(13, 27, 42, 0.14);
+  --shadow-soft: 0 4px 16px rgba(27, 38, 59, 0.07);
 }
 
 :root {
   color-scheme: light;
+  --paper: #F7F8F6;
+  --surface: #ECEFED;
+  --rule: #D7DCD8;
+  --ink: #1B263B;
+  --ink-deep: #0D1B2A;
+  --text-secondary: #415A77;
+  --text-muted: #596878;
+  --action: #038C3E;
+  --action-hover: #027232;
+  --action-text: #FFFFFF;
+  --dark-bg: #1B263B;
+  --dark-text: #F7F8F6;
+  --dark-muted: #C8D2DC;
   --space-3xs: 2px;
   --space-2xs: 4px;
   --space-xs: 8px;

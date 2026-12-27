@@ -96,28 +96,59 @@ export default function AdminApplications() {
             ))}
           </div>
         ) : apps.data && apps.data.applications.length > 0 ? (
-          <div className="space-y-4">
-            <ul className="divide-y divide-slate-100">
-              {apps.data.applications.map((a) => (
-                <li key={a.id}>
-                  <Link
-                    href={`/dashboard/admin/applications/${a.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 no-underline hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
-                  >
-                    <span className="min-w-0">
-                      <span className="block font-semibold text-ink-900">{userName(a.user)}</span>
-                      <span className="block truncate text-sm text-slate-500">
-                        {a.user?.email ?? "no email"} · {a.course.type === "ALTERNATIVE_EDUCATION" ? "Alternative education" : "Education"} · {a.course.title}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-3">
-                      <StatusPill tone={statusTone(a.status as ApplicationStatus)}>{a.status.replace(/_/g, " ").toLowerCase()}</StatusPill>
-                      <span className="text-xs text-slate-500">{formatDate(a.createdAt)}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="space-y-6">
+            {Object.entries(
+              apps.data.applications.reduce<Record<string, { courseTitle: string; courseType: string; rows: Application[] }>>(
+                (acc, a) => {
+                  const key = a.course.id;
+                  if (!acc[key]) {
+                    acc[key] = {
+                      courseTitle: a.course.title,
+                      courseType: a.course.type === "ALTERNATIVE_EDUCATION" ? "Alternative education" : "Education",
+                      rows: [],
+                    };
+                  }
+                  acc[key].rows.push(a);
+                  return acc;
+                },
+                {},
+              ),
+            ).map(([courseId, group]) => (
+              <div key={courseId} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-4 py-2.5">
+                  <div>
+                    <h3 className="font-display text-sm font-semibold text-ink-900">{group.courseTitle}</h3>
+                    <p className="text-xs text-slate-500">{group.courseType}</p>
+                  </div>
+                  <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                    {group.rows.length} application{group.rows.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <ul className="divide-y divide-slate-100">
+                  {group.rows.map((a) => (
+                    <li key={a.id}>
+                      <Link
+                        href={`/dashboard/admin/applications/${a.id}`}
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 no-underline hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
+                      >
+                        <span className="min-w-0">
+                          <span className="block font-semibold text-ink-900">{userName(a.user)}</span>
+                          <span className="block truncate text-sm text-slate-500">{a.user?.email ?? "no email"}</span>
+                        </span>
+                        <span className="flex items-center gap-3">
+                          <StatusPill tone={statusTone(a.status as ApplicationStatus)}>
+                            {a.status === "SUBMITTED" || a.status === "UNDER_REVIEW"
+                              ? "In Review"
+                              : a.status.replace(/_/g, " ").toLowerCase()}
+                          </StatusPill>
+                          <span className="text-xs text-slate-500">{formatDate(a.createdAt)}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
             <Pagination
               page={apps.data.page}
               total={apps.data.total}

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import PublicHeader from "./PublicHeader";
 import PublicFooter from "./PublicFooter";
 import OfflineBanner from "@/components/ui/OfflineBanner";
+import SmoothScrollProvider from "@/components/ui/SmoothScrollProvider";
 import DashboardShell from "@/components/app/DashboardShell";
 import { useAuth } from "@/components/app/AuthProvider";
 
@@ -31,6 +32,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
 
   const bare = (
     <>
+      <SmoothScrollProvider />
       <OfflineBanner />
       <div id="main" className="flex-1 flex flex-col">
         {children}
@@ -52,6 +54,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
   if (!loading && user) {
     return (
       <>
+        <SmoothScrollProvider />
         <OfflineBanner />
         <DashboardShell>{children}</DashboardShell>
         <PublicFooter />
@@ -61,6 +64,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <SmoothScrollProvider />
       <OfflineBanner />
       <PublicHeader />
       <main id="main" className="flex-1">

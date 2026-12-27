@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { apiGet, apiPost, apiDelete } from "@/lib/api";
+import { apiGet, apiPatch, apiPost, apiDelete } from "@/lib/api";
 import { uploadPrivateFile, fetchPrivateUrl } from "@/lib/upload";
 import type { MeetingRow, Roadmap } from "@/lib/app-types";
 import { formatDate } from "@/lib/format";
@@ -135,9 +135,11 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
   const [scheduledAt, setScheduledAt] = useState("");
   const [durationMin, setDurationMin] = useState(60);
   const [meetingUrl, setMeetingUrl] = useState("");
+  const [isLinkShared, setIsLinkShared] = useState(false);
   const [topicId, setTopicId] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -201,7 +203,8 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
     if (busy) return;
     if (title.trim().length < 2) return setFormError("Title needs at least 2 characters.");
     if (!scheduledAt) return setFormError("Choose a date and time.");
-    if (!isValidUrl(meetingUrl.trim())) return setFormError("Provide a valid meeting URL.");
+    const trimmedUrl = meetingUrl.trim();
+    if (trimmedUrl && !isValidUrl(trimmedUrl)) return setFormError("Provide a valid meeting URL (or leave blank to add later).");
     if (durationMin < 15 || durationMin > 480) return setFormError("Duration must be between 15 and 480 minutes.");
     setFormError(null);
     setBusy(true);
@@ -212,7 +215,8 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
         description: description.trim() ? description.trim() : null,
         scheduledAt: new Date(scheduledAt).toISOString(),
         durationMin,
-        meetingUrl: meetingUrl.trim(),
+        meetingUrl: trimmedUrl || null,
+        isLinkShared: Boolean(trimmedUrl && isLinkShared),
         chapterId: topic?.chapterId ?? null,
         topicId: topic?.id ?? null,
       });
@@ -222,6 +226,7 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
       setScheduledAt("");
       setDurationMin(60);
       setMeetingUrl("");
+      setIsLinkShared(false);
       setTopicId("");
       setScope("upcoming");
       await load();
@@ -229,6 +234,31 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
       notifyError(e instanceof Error ? e.message : "Could not schedule the meeting.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function toggleShare(m: MeetingRow) {
+    let urlToUse = m.meetingUrl;
+    if (!m.isLinkShared && !urlToUse) {
+      const entered = prompt("Paste the live session meeting link to share with students:");
+      if (!entered || !isValidUrl(entered.trim())) {
+        if (entered !== null) notifyError("Please enter a valid URL.");
+        return;
+      }
+      urlToUse = entered.trim();
+    }
+    setTogglingId(m.id);
+    try {
+      await apiPatch(`/meetings/${m.id}`, {
+        meetingUrl: urlToUse,
+        isLinkShared: !m.isLinkShared,
+      });
+      notifySuccess(!m.isLinkShared ? "Meeting link shared with learners." : "Meeting link hidden from learners.");
+      await load();
+    } catch (e) {
+      notifyError(describeError(e, "Could not update link sharing."));
+    } finally {
+      setTogglingId(null);
     }
   }
 
@@ -303,10 +333,19 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
             type="url"
             value={meetingUrl}
             onChange={(e) => setMeetingUrl(e.target.value)}
-            placeholder="https://… (meeting link)"
+            placeholder="https://… (optional — add or share when class starts)"
             aria-label="Meeting link"
             icon={<LinkIcon fontSize="small" />}
           />
+          <label className="flex items-center gap-2 text-xs font-medium text-ink-700">
+            <input
+              type="checkbox"
+              checked={isLinkShared}
+              onChange={(e) => setIsLinkShared(e.target.checked)}
+              disabled={!meetingUrl.trim()}
+            />
+            <span>Share meeting link immediately with learners (unchecked hides link until you click Share)</span>
+          </label>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -369,7 +408,14 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
                 <li key={m.id} className="flex flex-col gap-3 p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold text-ink-900">{m.title}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-ink-900">{m.title}</p>
+                        {m.sessionKind === "ONE_ON_ONE" && (
+                          <span className="rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-800">
+                            1-on-1{m.learner ? ` · ${m.learner.firstName} ${m.learner.lastName}` : ""}
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-0.5 text-sm text-slate-500">
                         {formatDate(m.scheduledAt)} · {m.durationMin} min
                         {m.topic?.title ? ` · ${m.topic.title}` : ""}
@@ -382,9 +428,25 @@ export default function MeetingManager({ courseId, poster, readOnly = false }: {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <a href={m.meetingUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>
-                        Join link
-                      </a>
+                      {m.meetingUrl ? (
+                        <a href={m.meetingUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm")}>
+                          Join link
+                        </a>
+                      ) : (
+                        <span className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-500">
+                          Link appears when mentor shares
+                        </span>
+                      )}
+                      {!readOnly && (
+                        <Button
+                          size="sm"
+                          variant={m.isLinkShared ? "ghost" : "primary"}
+                          loading={togglingId === m.id}
+                          onClick={() => void toggleShare(m)}
+                        >
+                          {m.isLinkShared ? "Hide link" : "Share link"}
+                        </Button>
+                      )}
                       {!readOnly && upcoming && (
                         <button type="button" className={buttonClass("ghost", "sm")} onClick={() => void remind(m)}>
                           <NotificationsActive fontSize="small" aria-hidden /> Email reminder

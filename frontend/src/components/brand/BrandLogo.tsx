@@ -13,21 +13,28 @@ export default function BrandLogo({
   className?: string;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
-      <Image
-        src="/media/brand/logo.png"
-        alt="EduAltTech"
-        width={32}
-        height={32}
-        priority
-        className={cn("h-8 w-auto", onDark && "brightness-0 invert")}
-      />
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <span
+        className={cn(
+          "inline-flex items-center justify-center",
+          onDark && "rounded-lg bg-white/95 p-1 shadow-sm",
+        )}
+      >
+        <Image
+          src="/media/brand/logo.png"
+          alt="EduAltTech"
+          width={32}
+          height={32}
+          priority
+          className="h-7 w-auto sm:h-8"
+        />
+      </span>
       {withWordmark && (
         <span
           className={cn(
             "font-display font-extrabold tracking-tight",
             wordmarkClassName ?? "text-lg",
-            onDark ? "text-white" : "text-ink-900",
+            onDark ? "text-paper" : "text-ink-900",
           )}
         >
           EduAltTech

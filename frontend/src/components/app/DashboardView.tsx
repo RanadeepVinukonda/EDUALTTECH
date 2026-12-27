@@ -12,13 +12,16 @@ import EmojiEvents from "@mui/icons-material/EmojiEvents";
 import PlayArrow from "@mui/icons-material/PlayArrow";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import NotificationsNone from "@mui/icons-material/NotificationsNone";
-import HowToVote from "@mui/icons-material/HowToVote";
+import CampaignOutlined from "@mui/icons-material/CampaignOutlined";
 import ChatBubbleOutlineOutlined from "@mui/icons-material/ChatBubbleOutlineOutlined";
-import { apiGet } from "@/lib/api";
+import Close from "@mui/icons-material/Close";
+import Send from "@mui/icons-material/Send";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { describeError } from "@/lib/errors";
 import { useAuth } from "./AuthProvider";
-import type { DashboardData } from "@/lib/app-types";
-import { formatDate, formatCountdown, formatPrice } from "@/lib/format";
+import type { ChatMessage, DashboardConversationRow, DashboardData, MeetingRow } from "@/lib/app-types";
+import { formatDate, formatCountdown } from "@/lib/format";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import Skeleton from "@/components/ui/Skeleton";
 import ErrorState from "@/components/ui/ErrorState";
 import type { CourseListItem } from "@/lib/types";
@@ -38,33 +41,28 @@ function getApplicationMeta(status: string) {
     case "INTERVIEW_SCHEDULED":
       return {
         label: "Interview Scheduled",
-        textColor: "text-[#025926]",
-        desc: "Great news! Your application has advanced to the faculty evaluation interview. Our team is coordinating the calendar slot. Check your email or notifications for details.",
-      };
-    case "UNDER_REVIEW":
-      return {
-        label: "Under Review",
-        textColor: "text-amber-800",
-        desc: "A curriculum lead is reviewing your project portfolio and syllabus submission. Reviews typically complete within 2–3 business days.",
+        textColor: "text-accent",
+        desc: "Your mentor interview is scheduled by Admin. Join using the meeting link below when the countdown completes.",
       };
     case "ACCEPTED":
       return {
-        label: "Application Approved",
-        textColor: "text-emerald-800",
-        desc: "You are approved as a mentor! Your teaching workspace is ready for course management and student assignments.",
+        label: "Accepted",
+        textColor: "text-success",
+        desc: "You are approved as a mentor! Your teaching workspace is ready for courses and live sessions.",
       };
     case "REJECTED":
       return {
         label: "Not Selected",
         textColor: "text-slate-600",
-        desc: "Thank you for applying. While this application was not selected, you are invited to apply for other upcoming topics.",
+        desc: "Thank you for applying. While this application was not selected, you can apply to other courses anytime.",
       };
     case "SUBMITTED":
+    case "UNDER_REVIEW":
     default:
       return {
-        label: "Application Submitted",
-        textColor: "text-blue-800",
-        desc: "Your mentor application is in our review queue. No further action is required from you right now.",
+        label: "In Review",
+        textColor: "text-amber-800",
+        desc: "Your mentor application and resume are In Review with Admin.",
       };
   }
 }
@@ -77,23 +75,11 @@ function DashboardSkeleton() {
         <Skeleton className="h-6 w-32 rounded-lg" />
         <Skeleton className="mt-4 h-10 w-72 sm:w-96" />
         <Skeleton className="mt-2 h-4 w-60" />
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 border-t border-rule/70 pt-6">
+        <div className="mt-8 grid grid-cols-2 gap-3 border-t border-rule/70 pt-6 sm:grid-cols-4 sm:gap-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-20 rounded-2xl" />
           ))}
         </div>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-hidden>
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="overflow-hidden rounded-2xl border border-rule bg-paper">
-            <Skeleton className="aspect-[16/10] w-full rounded-none" />
-            <div className="space-y-3 p-5">
-              <Skeleton className="h-5 w-3/4" />
-              <Skeleton className="h-3 w-1/3" />
-              <Skeleton className="h-4 w-full" />
-            </div>
-          </div>
-        ))}
       </div>
     </div>
   );
@@ -106,6 +92,24 @@ export default function DashboardView() {
   const [discover, setDiscover] = useState<CourseListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [roleMode, setRoleMode] = useState<"seeker" | "mentor">("seeker");
+
+  // Inline toggleable Mentor Chat drawer right on dashboard
+  const [chatOpen, setChatOpen] = useState(false);
+  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [replyBusy, setReplyBusy] = useState(false);
+
+  // Quick 1-on-1 Session booking state (Seeker)
+  const [bookingCourseId, setBookingCourseId] = useState("");
+  const [bookingTitle, setBookingTitle] = useState("");
+  const [bookingAt, setBookingAt] = useState("");
+  const [bookingBusy, setBookingBusy] = useState(false);
+
+  // Mentor quick link-share state
+  const [sharingMeetingId, setSharingMeetingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -116,6 +120,13 @@ export default function DashboardView() {
       ]);
       setData(d);
       setDiscover(catalog?.items ?? []);
+      if (d.conversations.length > 0) {
+        setActiveConvId((cur) => cur ?? d.conversations[0].id);
+      }
+      const firstWithMentor = d.learning.find((l) => Boolean(l.mentorUserId));
+      if (firstWithMentor) {
+        setBookingCourseId((cur) => cur || firstWithMentor.courseId);
+      }
     } catch (err) {
       setError(describeError(err, "Could not load your dashboard."));
     }
@@ -125,14 +136,17 @@ export default function DashboardView() {
     void load();
   }, [load]);
 
-  // Ticks the live countdown for upcoming sessions — every second only when one is imminent.
   useEffect(() => {
     const list = data?.upcomingMeetings ?? [];
-    if (list.length === 0) return;
-    const windows = list.map((m) => {
+    const appInterviews = (data?.applications ?? [])
+      .filter((a) => a.status === "INTERVIEW_SCHEDULED" && a.interviewAt)
+      .map((a) => ({ scheduledAt: a.interviewAt as string, durationMin: 60 }));
+    const windows = [...list, ...appInterviews].map((m) => {
       const start = new Date(m.scheduledAt).getTime();
       return { start, end: start + m.durationMin * 60_000 };
     });
+    if (windows.length === 0) return;
+
     let timer: ReturnType<typeof setTimeout>;
     const tick = () => {
       const tickNow = Date.now();
@@ -145,10 +159,102 @@ export default function DashboardView() {
     return () => clearTimeout(timer);
   }, [data]);
 
-  // Admins have their own home; the learner dashboard is not theirs.
+  useEffect(() => {
+    if (!chatOpen || !activeConvId) return;
+    let alive = true;
+    setMessagesLoading(true);
+    apiGet<{ messages: ChatMessage[] }>(`/chat/conversations/${activeConvId}/messages`, { limit: 30 })
+      .then((res) => {
+        if (alive) setMessages(res.messages ?? []);
+      })
+      .catch(() => {
+        if (alive) setMessages([]);
+      })
+      .finally(() => {
+        if (alive) setMessagesLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [chatOpen, activeConvId]);
+
   useEffect(() => {
     if (user?.role === "ADMIN") router.replace("/dashboard/admin");
   }, [user, router]);
+
+  async function sendReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeConvId || !replyText.trim() || replyBusy) return;
+    setReplyBusy(true);
+    try {
+      const res = await apiPost<{ message: ChatMessage }>(`/chat/conversations/${activeConvId}/messages`, {
+        body: replyText.trim(),
+      });
+      setMessages((cur) => [...cur, res.message]);
+      setReplyText("");
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : "Could not send message.");
+    } finally {
+      setReplyBusy(false);
+    }
+  }
+
+  async function startChatWithMentor(courseId: string) {
+    try {
+      const res = await apiPost<{ conversation: DashboardConversationRow }>("/chat/conversations", { courseId });
+      await load();
+      setActiveConvId(res.conversation.id);
+      setChatOpen(true);
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : "Could not open chat with mentor.");
+    }
+  }
+
+  async function bookOneOnOne(e: React.FormEvent) {
+    e.preventDefault();
+    if (!bookingCourseId || bookingTitle.trim().length < 2 || !bookingAt || bookingBusy) {
+      notifyError("Select a course, topic, and preferred date & time.");
+      return;
+    }
+    setBookingBusy(true);
+    try {
+      await apiPost(`/courses/${bookingCourseId}/meetings/one-on-one`, {
+        title: bookingTitle.trim(),
+        scheduledAt: new Date(bookingAt).toISOString(),
+        durationMin: 30,
+      });
+      notifySuccess("1-on-1 mentorship session booked.");
+      setBookingTitle("");
+      setBookingAt("");
+      await load();
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : "Could not book 1-on-1 session.");
+    } finally {
+      setBookingBusy(false);
+    }
+  }
+
+  async function toggleShareMeetingLink(m: MeetingRow) {
+    let urlToUse = m.meetingUrl;
+    if (!m.isLinkShared && !urlToUse) {
+      const entered = prompt("Paste the session meeting link to share with students:");
+      if (!entered || !entered.trim()) return;
+      urlToUse = entered.trim();
+    }
+    setSharingMeetingId(m.id);
+    try {
+      await apiPatch(`/meetings/${m.id}`, {
+        meetingUrl: urlToUse,
+        isLinkShared: !m.isLinkShared,
+      });
+      notifySuccess(!m.isLinkShared ? "Meeting link shared with learners." : "Meeting link hidden.");
+      await load();
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : "Could not update session link.");
+    } finally {
+      setSharingMeetingId(null);
+    }
+  }
 
   if (user?.role === "ADMIN") {
     return (
@@ -160,525 +266,721 @@ export default function DashboardView() {
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
   if (!data) return <DashboardSkeleton />;
 
-  const upcoming = data.upcomingMeetings[0];
-  const unread = data.unreadNotifications;
-  const unreadMessages = data.unreadMessages;
+  const mentoringCourseIds = new Set(data.mentoring.map((m) => m.courseId));
+  const seekerMeetings = data.upcomingMeetings.filter((m) => !mentoringCourseIds.has(m.courseId) || data.learning.some((l) => l.courseId === m.courseId));
+  const mentorMeetings = data.upcomingMeetings.filter((m) => mentoringCourseIds.has(m.courseId));
+  const mentorOneOnOne = data.oneOnOneSessions.filter((m) => mentoringCourseIds.has(m.courseId));
+  const seekerNext = seekerMeetings[0] ?? null;
+  const mentorNext = mentorMeetings[0] ?? null;
+
   const enrolledCount = data.learning.length;
+  const unread = data.unreadNotifications;
   const explore = (discover ?? []).slice(0, 3);
+  const enrolledWithMentor = data.learning.filter((l) => Boolean(l.mentorUserId));
+  const activeConversation = data.conversations.find((c) => c.id === activeConvId) ?? data.conversations[0] ?? null;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-12">
-      {/* 1. Personalized Welcome & Pulse Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-rule bg-white p-6 sm:p-8 shadow-elev1">
-        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+    <div className="mx-auto max-w-6xl space-y-10">
+      {/* Header + Seeker / Mentor Role Switcher */}
+      <section className="relative overflow-hidden rounded-3xl border border-rule bg-white p-6 shadow-elev1 sm:p-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl">
             <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl lg:text-4xl">
               {getGreeting(user?.firstName)}
             </h1>
-            <p className="mt-2 text-sm sm:text-base leading-relaxed text-ink-2">
-              {enrolledCount > 0
-                ? `You have ${enrolledCount} active course${enrolledCount > 1 ? "s" : ""} in progress. Continue building your capstones or check upcoming mentor sessions.`
-                : "Explore mentor-led, project-driven courses in AI, software engineering, and creative technology."}
+            <p className="mt-2 text-sm leading-relaxed text-ink-2 sm:text-base">
+              Switch between your Seeker learning workspace and Mentor teaching workspace anytime.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/dashboard/courses"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#025926] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800"
+          {/* Separate Seeker & Mentor Switcher */}
+          <div
+            role="tablist"
+            aria-label="Dashboard mode"
+            className="inline-flex shrink-0 rounded-2xl border border-rule bg-paper-2 p-1.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={roleMode === "seeker"}
+              onClick={() => setRoleMode("seeker")}
+              className={cn(
+                "cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition",
+                roleMode === "seeker" ? "bg-brand-700 text-white shadow-xs" : "text-ink-2 hover:text-ink",
+              )}
             >
-              <MenuBook sx={{ fontSize: 17 }} />
-              Explore courses
-            </Link>
-            <Link
-              href="/resources"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-rule bg-white px-4 text-sm font-semibold text-ink shadow-2xs transition hover:bg-paper-2"
+              Seeker Dashboard ({enrolledCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={roleMode === "mentor"}
+              onClick={() => setRoleMode("mentor")}
+              className={cn(
+                "cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold transition",
+                roleMode === "mentor" ? "bg-ink-900 text-white shadow-xs" : "text-ink-2 hover:text-ink",
+              )}
             >
-              Learning paths
-            </Link>
+              Mentor Dashboard ({data.mentoring.length})
+            </button>
           </div>
         </div>
 
-        {/* Quick Pulse Metrics Bar */}
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4 border-t border-rule/70 pt-6">
-          <Link
-            href="/dashboard/my-learning"
-            className="group flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 shadow-2xs transition hover:border-brand-300 hover:bg-paper hover:shadow-xs"
-          >
-            <div className="flex items-center justify-between text-muted group-hover:text-[#025926]">
-              <span className="text-xs font-medium">Enrolled Courses</span>
-              <School sx={{ fontSize: 18 }} />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-2xl font-bold text-ink">{enrolledCount}</span>
-              <span className="text-xs text-muted">Active</span>
-            </div>
-          </Link>
-
-          <Link
-            href="/dashboard/progress"
-            className="group flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 shadow-2xs transition hover:border-brand-300 hover:bg-paper hover:shadow-xs"
-          >
-            <div className="flex items-center justify-between text-muted group-hover:text-[#025926]">
-              <span className="text-xs font-medium">Live Sessions</span>
-              <Videocam sx={{ fontSize: 18 }} />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-2xl font-bold text-ink">
-                {data.upcomingMeetings.length}
-              </span>
-              <span className="text-xs text-muted">Scheduled</span>
-            </div>
-          </Link>
-
-          <Link
-            href="/dashboard/mentor"
-            className="group flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 shadow-2xs transition hover:border-brand-300 hover:bg-paper hover:shadow-xs"
-          >
-            <div className="flex items-center justify-between text-muted group-hover:text-[#025926]">
-              <span className="text-xs font-medium">Mentorship</span>
-              <Handshake sx={{ fontSize: 18 }} />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-2xl font-bold text-ink">
-                {data.applications.length > 0 ? data.applications.length : data.mentoring.length}
-              </span>
-              <span className="text-xs text-muted truncate">
-                {data.applications.length > 0
-                  ? "Applications"
-                  : data.mentoring.length > 0
-                    ? "Mentoring"
-                    : "Become mentor"}
-              </span>
-            </div>
-          </Link>
-
-          <Link
-            href="/dashboard/notifications"
-            className="group flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 shadow-2xs transition hover:border-brand-300 hover:bg-paper hover:shadow-xs"
-          >
-            <div className="flex items-center justify-between text-muted group-hover:text-[#025926]">
-              <span className="text-xs font-medium">Updates</span>
-              <NotificationsNone sx={{ fontSize: 18 }} />
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-display text-2xl font-bold text-ink">{unread}</span>
-              <span className="text-xs text-muted">Unread</span>
-            </div>
-          </Link>
-        </div>
-      </section>
-
-      {/* 2. Mentor Application Tracker */}
-      {data.applications.length > 0 && (
-        <section aria-labelledby="mentor-apps-heading" className="space-y-4">
-          {data.applications.map((app) => {
-            const meta = getApplicationMeta(app.status);
-            return (
-              <div
-                key={app.id}
-                className="relative rounded-2xl border border-rule bg-white p-5 sm:p-6 shadow-2xs"
-              >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className={cn("font-semibold uppercase tracking-wider", meta.textColor)}>
-                        {meta.label}
-                      </span>
-                      <span className="text-muted">·</span>
-                      <span className="text-muted">
-                        Applied {formatDate(app.createdAt)}
-                      </span>
-                    </div>
-                    <h2 id="mentor-apps-heading" className="mt-1.5 font-display text-lg font-bold text-ink">
-                      Mentor Application: {app.course.title}
-                    </h2>
-                    <p className="mt-1 text-xs sm:text-sm text-ink-2 max-w-2xl leading-relaxed">
-                      {meta.desc}
-                    </p>
-                  </div>
-
-                  <Link
-                    href={`/dashboard/mentor/applications/${app.id}`}
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-rule bg-white px-4 text-xs sm:text-sm font-semibold text-ink shadow-2xs transition hover:border-brand-300 hover:text-[#025926]"
-                  >
-                    View application details
-                    <ArrowForward sx={{ fontSize: 15 }} />
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      {/* 3. Live Session Spotlight Alert */}
-      {upcoming && (
-        <section aria-labelledby="live-session-heading">
-          <div className="relative rounded-2xl border border-rule bg-white p-5 sm:p-6 shadow-2xs">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-semibold uppercase tracking-wider text-[#025926]">
-                    Next Live Session
-                  </span>
-                  {new Date(upcoming.scheduledAt).getTime() > now && (
-                    <>
-                      <span className="text-muted">·</span>
-                      <span className="font-medium text-muted">
-                        Starts in {formatCountdown(new Date(upcoming.scheduledAt).getTime() - now)}
-                      </span>
-                    </>
-                  )}
-                </div>
-                <h2 id="live-session-heading" className="mt-1.5 font-display text-lg font-bold text-ink">
-                  {upcoming.title}
-                </h2>
-                <p className="mt-1 text-xs sm:text-sm text-muted">
-                  {upcoming.course.title} · {formatDate(upcoming.scheduledAt)} · {upcoming.durationMin} min
-                </p>
-              </div>
-
-              <a
-                href={upcoming.meetingUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#025926] px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800"
-              >
-                <PlayArrow sx={{ fontSize: 18 }} />
-                Join session now
-              </a>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* More upcoming meetings if > 1 */}
-      {data.upcomingMeetings.length > 1 && (
-        <section>
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <h2 className="font-display text-xl font-semibold text-ink">More upcoming sessions</h2>
+        {/* Pulse Metrics */}
+        {roleMode === "seeker" ? (
+          <div className="mt-7 grid grid-cols-2 gap-3 border-t border-rule/70 pt-6 sm:grid-cols-4 sm:gap-4">
             <Link
               href="/dashboard/my-learning"
-              className="text-sm font-semibold text-[#025926] underline-offset-4 hover:underline"
+              className="group flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 shadow-2xs transition hover:border-brand-300 hover:bg-paper"
             >
-              Your courses
-            </Link>
-          </div>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {data.upcomingMeetings.slice(1, 5).map((m) => (
-              <li
-                key={m.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rule bg-white p-4 shadow-2xs"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-ink">{m.title}</p>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {m.course.title} · {formatDate(m.scheduledAt)} · {m.durationMin} min
-                  </p>
-                </div>
-                <a
-                  href={m.meetingUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#025926] hover:underline"
-                >
-                  Join
-                  <ArrowForward sx={{ fontSize: 13 }} />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* 4. Continue Learning (Active courses or Kickstart Card) */}
-      <section>
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="font-display text-2xl font-semibold text-ink">Continue learning</h2>
-            <p className="mt-1 text-sm text-muted">Pick up where you left off in an active course.</p>
-          </div>
-          <Link
-            href="/dashboard/my-learning"
-            className="text-sm font-semibold text-[#025926] underline-offset-4 hover:underline"
-          >
-            View all
-          </Link>
-        </div>
-
-        {enrolledCount === 0 ? (
-          <div className="overflow-hidden rounded-2xl border border-rule bg-white p-6 sm:p-8 shadow-elev1">
-            <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
-              <div className="lg:col-span-8">
-                <h3 className="font-display text-xl sm:text-2xl font-bold text-ink">
-                  Ready to build practical skills with 1-on-1 mentors?
-                </h3>
-                <p className="mt-2 text-sm sm:text-base leading-relaxed text-ink-2 max-w-2xl">
-                  You are not enrolled in any courses yet. Choose from Technology &amp; Professional tracks or Alternate Arts—every cohort includes a dedicated 1-on-1 mentor, live doubt sessions, and hands-on projects.
-                </p>
-
-                <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-ink-2">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle sx={{ fontSize: 16, color: "#025926" }} />
-                    Dual-Track Catalog
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle sx={{ fontSize: 16, color: "#025926" }} />
-                    1-on-1 Mentor Support
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle sx={{ fontSize: 16, color: "#025926" }} />
-                    Free Open Notes
-                  </span>
-                </div>
-
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Link
-                    href="/dashboard/courses"
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#025926] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800"
-                  >
-                    Browse Courses
-                    <ArrowForward sx={{ fontSize: 15 }} />
-                  </Link>
-                  <Link
-                    href="/resources"
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-rule bg-white px-4 text-sm font-semibold text-ink shadow-2xs transition hover:bg-paper-2"
-                  >
-                    Explore Free Tutorials
-                  </Link>
-                </div>
+              <div className="flex items-center justify-between text-muted group-hover:text-accent">
+                <span className="text-xs font-medium">Courses Enrolled</span>
+                <School sx={{ fontSize: 18 }} />
               </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-display text-2xl font-bold text-ink">{enrolledCount}</span>
+                <span className="text-xs text-muted">Active</span>
+              </div>
+            </Link>
 
-              <div className="lg:col-span-4 rounded-xl border border-rule bg-white p-5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Featured Courses
-                </p>
-                {explore.length > 0 ? (
-                  <ul className="mt-3 divide-y divide-rule/70">
-                    {explore.map((c) => (
-                      <li key={c.id} className="py-2.5">
-                        <Link
-                          href={`/courses/${c.slug}`}
-                          className="flex items-center justify-between gap-3 text-xs hover:text-[#025926]"
-                        >
-                          <span className="truncate font-semibold text-ink">{c.title}</span>
-                          <span className="shrink-0 font-semibold text-[#025926]">
-                            {formatPrice(c.pricePaise, c.currency)}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-3 text-xs leading-relaxed text-muted">
-                    Explore open courses or vote on what we build next in Course Polls.
+            <div className="flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 shadow-2xs">
+              <div className="flex items-center justify-between text-muted">
+                <span className="text-xs font-medium">Next Class</span>
+                <Videocam sx={{ fontSize: 18 }} />
+              </div>
+              <div className="mt-2">
+                {seekerNext ? (
+                  <p className="font-display text-lg font-bold text-ink">
+                    {new Date(seekerNext.scheduledAt).getTime() > now
+                      ? formatCountdown(new Date(seekerNext.scheduledAt).getTime() - now)
+                      : "Live"}
                   </p>
+                ) : (
+                  <p className="font-display text-lg font-bold text-ink">None</p>
                 )}
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setChatOpen((v) => !v)}
+              aria-expanded={chatOpen}
+              className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 text-left shadow-2xs transition hover:border-brand-400 hover:bg-brand-50/40"
+            >
+              <div className="flex items-center justify-between text-muted group-hover:text-accent">
+                <span className="text-xs font-medium">Mentors Chatted</span>
+                <ChatBubbleOutlineOutlined sx={{ fontSize: 18 }} />
+              </div>
+              <div className="mt-2 flex items-baseline justify-between gap-2">
+                <span className="font-display text-2xl font-bold text-ink">{data.chattedMentorsCount}</span>
+                <span className="text-xs font-semibold text-brand-700">
+                  {chatOpen ? "Hide chats" : "Toggle chat"}
+                </span>
+              </div>
+            </button>
+
+            <Link
+              href="/dashboard/notifications"
+              className="group flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 shadow-2xs transition hover:border-brand-300 hover:bg-paper"
+            >
+              <div className="flex items-center justify-between text-muted group-hover:text-accent">
+                <span className="text-xs font-medium">Updates</span>
+                <NotificationsNone sx={{ fontSize: 18 }} />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-display text-2xl font-bold text-ink">{unread}</span>
+                <span className="text-xs text-muted">Unread</span>
+              </div>
+            </Link>
           </div>
         ) : (
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {data.learning.slice(0, 3).map((row) => (
-              <li key={row.id} className="min-w-0">
-                <CourseCardLive course={row.course} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* 4b. Teaching Workspaces (for dual-role Mentor + Learner users) */}
-      {data.mentoring.length > 0 && (
-        <section aria-labelledby="teaching-workspaces-heading">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 id="teaching-workspaces-heading" className="font-display text-2xl font-semibold text-ink">
-                Your teaching workspaces
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                Courses where you mentor learners, publish lessons, and host live sessions.
-              </p>
+          <div className="mt-7 grid grid-cols-2 gap-3 border-t border-rule/70 pt-6 sm:grid-cols-4 sm:gap-4">
+            <div className="flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4">
+              <span className="text-xs font-medium text-muted">Courses Teaching</span>
+              <span className="mt-2 font-display text-2xl font-bold text-ink">{data.mentoring.length}</span>
+            </div>
+            <div className="flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4">
+              <span className="text-xs font-medium text-muted">1-on-1 Sessions Booked</span>
+              <span className="mt-2 font-display text-2xl font-bold text-ink">{mentorOneOnOne.length}</span>
+            </div>
+            <div className="flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4">
+              <span className="text-xs font-medium text-muted">Applications</span>
+              <span className="mt-2 font-display text-2xl font-bold text-ink">{data.applications.length}</span>
             </div>
             <Link
               href="/dashboard/mentor"
-              className="text-sm font-semibold text-[#025926] underline-offset-4 hover:underline"
+              className="flex flex-col justify-between rounded-2xl border border-rule bg-paper-2/60 p-4 transition hover:border-brand-300 hover:bg-paper"
             >
-              Mentor hub
+              <span className="text-xs font-medium text-muted">Full Mentor Hub</span>
+              <span className="mt-2 inline-flex items-center gap-1 font-display text-sm font-bold text-brand-700">
+                Open hub <ArrowForward sx={{ fontSize: 15 }} />
+              </span>
             </Link>
           </div>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data.mentoring.slice(0, 3).map((row) => {
-              const learnerCount = row.course._count?.participants ?? 0;
-              return (
-                <li key={row.id}>
-                  <Link
-                    href={`/dashboard/mentor/courses/${row.course.slug}`}
-                    className="group flex h-full flex-col justify-between rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
-                  >
-                    <div>
-                      <p className="text-xs font-medium text-[#025926]">Mentoring · {row.course.category}</p>
-                      <h3 className="mt-1.5 font-display text-base font-semibold text-ink group-hover:text-[#025926]">
-                        {row.course.title}
-                      </h3>
-                    </div>
-                    <div className="mt-4 flex items-center justify-between border-t border-rule/70 pt-3 text-xs">
-                      <span className="text-muted">
-                        {learnerCount} active learner{learnerCount === 1 ? "" : "s"}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#025926]">
-                        Open workspace
-                        <ArrowForward sx={{ fontSize: 13 }} aria-hidden />
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {/* 5. Explore Courses */}
-      {explore.length > 0 && (
-        <section>
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="font-display text-2xl font-semibold text-ink">Explore courses</h2>
-              <p className="mt-1 text-sm text-muted">Recent courses in the catalogue.</p>
-            </div>
-            <Link
-              href="/dashboard/courses"
-              className="text-sm font-semibold text-[#025926] underline-offset-4 hover:underline"
-            >
-              View all
-            </Link>
-          </div>
-
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {explore.map((c) => (
-              <li key={c.id} className="min-w-0">
-                <CourseCardLive course={c} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* 6. Learning Progress & Milestone Tracker */}
-      <section aria-labelledby="progress-h">
-        <div className="mb-5 flex items-end justify-between gap-3">
-          <div>
-            <h2 id="progress-h" className="font-display text-2xl font-semibold text-ink">
-              Your progress
-            </h2>
-            <p className="mt-1 text-sm text-muted">Track topics completed, milestone checkpoints, and certificates.</p>
-          </div>
-          <Link
-            href="/dashboard/progress"
-            className="text-sm font-semibold text-[#025926] underline-offset-4 hover:underline"
-          >
-            Details
-          </Link>
-        </div>
-
-        {enrolledCount === 0 ? (
-          <div className="rounded-2xl border border-rule bg-white p-6 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="flex items-start gap-4">
-                <span className="mt-1 text-amber-700">
-                  <EmojiEvents sx={{ fontSize: 24 }} />
-                </span>
-                <div>
-                  <h3 className="font-display text-base font-semibold text-ink">
-                    Progress & Certification Tracker
-                  </h3>
-                  <p className="mt-1 text-xs sm:text-sm text-muted max-w-xl">
-                    Once enrolled, your real-time lesson progress, chapter milestones, mentor evaluations,
-                    and verified course certificates will appear here.
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/dashboard/courses"
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rule bg-white px-4 text-xs font-semibold text-ink transition hover:border-brand-300 hover:text-[#025926]"
-              >
-                Enroll to start tracking
-                <ArrowForward sx={{ fontSize: 13 }} />
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <ProgressView compact />
         )}
       </section>
 
-      {/* 7. Quick Launchpad & Community Shortcuts */}
+      {/* ==================== SEEKER WORKSPACE ==================== */}
+      {roleMode === "seeker" && (
+        <>
+          {/* Inline Toggleable Mentor Chats Drawer */}
+          {chatOpen && (
+            <section aria-label="Mentor chats" className="rounded-2xl border border-brand-200 bg-white p-5 shadow-elev1 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-4">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-ink">
+                    Mentor Chats ({data.chattedMentorsCount} mentor{data.chattedMentorsCount === 1 ? "" : "s"})
+                  </h2>
+                  <p className="text-xs text-muted">Direct threads and replies with your course mentors.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link href="/dashboard/messages" className="text-xs font-semibold text-brand-700 hover:underline">
+                    Full inbox
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setChatOpen(false)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rule text-ink-2 hover:bg-paper-2"
+                    aria-label="Close mentor chats"
+                  >
+                    <Close fontSize="small" />
+                  </button>
+                </div>
+              </div>
+
+              {enrolledWithMentor.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted">Start / open mentor thread:</span>
+                  {enrolledWithMentor.map((row) => (
+                    <button
+                      key={row.id}
+                      type="button"
+                      onClick={() => void startChatWithMentor(row.courseId)}
+                      className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-800 hover:bg-brand-100"
+                    >
+                      {row.mentor ? `${row.mentor.firstName} (${row.course.title})` : row.course.title}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {data.conversations.length === 0 ? (
+                <p className="mt-4 text-sm text-muted">
+                  No mentor conversations yet. Enroll in a course with a mentor and click a mentor badge above to start chatting.
+                </p>
+              ) : (
+                <div className="mt-4 grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+                  <ul className="divide-y divide-rule overflow-hidden rounded-xl border border-rule bg-paper">
+                    {data.conversations.map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveConvId(c.id)}
+                          className={cn(
+                            "w-full px-3.5 py-3 text-left transition",
+                            activeConversation?.id === c.id ? "bg-brand-50" : "hover:bg-paper-2",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-sm font-semibold text-ink">
+                              {c.mentor.firstName} {c.mentor.lastName}
+                            </span>
+                            {c.unreadCount > 0 && (
+                              <span className="rounded-full bg-brand-700 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                {c.unreadCount}
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-xs text-muted">{c.course.title}</p>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {activeConversation && (
+                    <div className="flex flex-col justify-between rounded-xl border border-rule bg-paper p-4">
+                      <div className="max-h-60 space-y-2.5 overflow-y-auto pr-1">
+                        {messagesLoading ? (
+                          <p className="text-xs text-muted">Loading messages…</p>
+                        ) : messages.length === 0 ? (
+                          <p className="text-xs text-muted">No replies yet. Send a message below.</p>
+                        ) : (
+                          messages.map((m) => {
+                            const mine = m.senderId === user?.id;
+                            return (
+                              <div
+                                key={m.id}
+                                className={cn(
+                                  "max-w-[85%] rounded-xl px-3.5 py-2 text-xs sm:text-sm",
+                                  mine
+                                    ? "ml-auto bg-brand-700 text-white"
+                                    : "border border-rule bg-white text-ink",
+                                )}
+                              >
+                                <p>{m.body}</p>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                      <form onSubmit={(e) => void sendReply(e)} className="mt-3 flex gap-2 border-t border-rule pt-3">
+                        <input
+                          type="text"
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder="Write a reply to your mentor..."
+                          className="h-10 flex-1 rounded-xl border border-rule bg-white px-3 text-sm text-ink focus:border-brand-600 focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={replyBusy || !replyText.trim()}
+                          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-700 px-4 text-xs font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                        >
+                          <Send sx={{ fontSize: 15 }} /> Reply
+                        </button>
+                      </form>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Seeker Next Scheduled Class — Link Appears Only When Mentor Shares It */}
+          {seekerNext && (
+            <section aria-labelledby="live-session-heading">
+              <div className="rounded-2xl border border-rule bg-white p-5 shadow-2xs sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-semibold uppercase tracking-wider text-accent">
+                        Next Scheduled Class
+                      </span>
+                      {new Date(seekerNext.scheduledAt).getTime() > now && (
+                        <>
+                          <span className="text-muted">·</span>
+                          <span className="font-semibold text-ink">
+                            Starts in {formatCountdown(new Date(seekerNext.scheduledAt).getTime() - now)}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h2 id="live-session-heading" className="mt-1.5 font-display text-lg font-bold text-ink">
+                      {seekerNext.title}
+                    </h2>
+                    <p className="mt-1 text-xs text-muted sm:text-sm">
+                      {seekerNext.course.title} · {formatDate(seekerNext.scheduledAt)} · {seekerNext.durationMin} min
+                    </p>
+                  </div>
+
+                  {seekerNext.meetingUrl ? (
+                    <a
+                      href={seekerNext.meetingUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+                    >
+                      <PlayArrow sx={{ fontSize: 18 }} />
+                      Join session now
+                    </a>
+                  ) : (
+                    <span className="inline-flex h-11 shrink-0 items-center rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 text-xs font-semibold text-amber-900">
+                      Link will appear once mentor shares it
+                    </span>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Mentor Announcements */}
+          <section aria-labelledby="announcements-heading">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CampaignOutlined className="text-brand-700" fontSize="small" />
+                <h2 id="announcements-heading" className="font-display text-xl font-semibold text-ink">
+                  Announcements from mentors
+                </h2>
+              </div>
+            </div>
+            {data.announcements.length === 0 ? (
+              <div className="rounded-2xl border border-rule bg-white p-5 text-sm text-muted">
+                No mentor announcements yet. Course updates and reminders from your mentors will appear here.
+              </div>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {data.announcements.slice(0, 6).map((a) => (
+                  <li key={a.id} className="rounded-2xl border border-rule bg-white p-5 shadow-2xs">
+                    <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                      <span className="font-semibold text-brand-700">{a.course.title}</span>
+                      <span>{formatDate(a.createdAt)}</span>
+                    </div>
+                    <h3 className="mt-1.5 font-display text-base font-semibold text-ink">{a.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-ink-2">{a.body}</p>
+                    <p className="mt-2 text-xs text-muted">
+                      Posted by {a.author.firstName} {a.author.lastName}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Enrolled Courses OR Newly Joined "Explore It" */}
+          <section>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl font-semibold text-ink">
+                  {enrolledCount > 0 ? "Your courses & progress" : "Explore courses"}
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  {enrolledCount > 0
+                    ? "Track your active courses and jump back into lessons."
+                    : "You haven't joined any course yet — explore our Education and Alternate Skill tracks."}
+                </p>
+              </div>
+              <Link href="/dashboard/courses" className="text-sm font-semibold text-accent hover:underline">
+                Browse all courses
+              </Link>
+            </div>
+
+            {enrolledCount === 0 ? (
+              <div className="space-y-6">
+                <div className="overflow-hidden rounded-2xl border border-rule bg-white p-6 shadow-elev1 sm:p-8">
+                  <h3 className="font-display text-xl font-bold text-ink sm:text-2xl">
+                    Ready to start? Explore our courses.
+                  </h3>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
+                    Pick a course across Technology or Alternate Skills, choose your mentor, and begin guided 1-on-1 learning.
+                  </p>
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <Link
+                      href="/dashboard/courses"
+                      className="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-white hover:bg-brand-700"
+                    >
+                      <CheckCircle sx={{ fontSize: 17 }} /> Explore courses
+                    </Link>
+                    <Link
+                      href="/resources"
+                      className="inline-flex h-11 items-center rounded-xl border border-rule bg-white px-5 text-sm font-semibold text-ink hover:bg-paper-2"
+                    >
+                      Read free resources
+                    </Link>
+                  </div>
+                </div>
+                {explore.length > 0 && (
+                  <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    {explore.map((c) => (
+                      <li key={c.id} className="min-w-0">
+                        <CourseCardLive course={c} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-6">
+                <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {data.learning.slice(0, 6).map((row) => (
+                    <li key={row.id} className="min-w-0">
+                      <CourseCardLive course={row.course} />
+                    </li>
+                  ))}
+                </ul>
+                <ProgressView compact />
+
+                {/* Book 1-on-1 Session with Assigned Mentor */}
+                {enrolledWithMentor.length > 0 && (
+                  <div className="rounded-2xl border border-rule bg-white p-5 shadow-2xs sm:p-6">
+                    <h3 className="font-display text-lg font-semibold text-ink">Book a 1-on-1 mentor session</h3>
+                    <p className="mt-1 text-xs text-muted">
+                      Schedule a private 30-minute doubt-clearing session with your course mentor.
+                    </p>
+                    <form onSubmit={(e) => void bookOneOnOne(e)} className="mt-4 grid gap-3 sm:grid-cols-4">
+                      <select
+                        value={bookingCourseId}
+                        onChange={(e) => setBookingCourseId(e.target.value)}
+                        aria-label="Select course"
+                        className="h-10 rounded-xl border border-rule bg-paper px-3 text-sm text-ink"
+                      >
+                        {enrolledWithMentor.map((row) => (
+                          <option key={row.courseId} value={row.courseId}>
+                            {row.course.title}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={bookingTitle}
+                        onChange={(e) => setBookingTitle(e.target.value)}
+                        placeholder="Topic to discuss"
+                        className="h-10 rounded-xl border border-rule bg-paper px-3 text-sm text-ink"
+                      />
+                      <input
+                        type="datetime-local"
+                        value={bookingAt}
+                        onChange={(e) => setBookingAt(e.target.value)}
+                        aria-label="Preferred date and time"
+                        className="h-10 rounded-xl border border-rule bg-paper px-3 text-sm text-ink"
+                      />
+                      <button
+                        type="submit"
+                        disabled={bookingBusy}
+                        className="h-10 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-50"
+                      >
+                        {bookingBusy ? "Booking…" : "Book 1-on-1"}
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {/* ==================== MENTOR WORKSPACE ==================== */}
+      {roleMode === "mentor" && (
+        <div className="space-y-8">
+          {/* Next Teaching Session + Countdown + Share Toggle */}
+          {mentorNext && (
+            <section className="rounded-2xl border border-brand-200 bg-white p-5 shadow-2xs sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">
+                    Next Teaching Session ·{" "}
+                    {new Date(mentorNext.scheduledAt).getTime() > now
+                      ? `Starts in ${formatCountdown(new Date(mentorNext.scheduledAt).getTime() - now)}`
+                      : "Live now"}
+                  </p>
+                  <h2 className="mt-1 font-display text-lg font-bold text-ink">{mentorNext.title}</h2>
+                  <p className="mt-1 text-xs text-muted">
+                    {mentorNext.course.title} · {formatDate(mentorNext.scheduledAt)} · {mentorNext.durationMin} min
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {mentorNext.meetingUrl && (
+                    <a
+                      href={mentorNext.meetingUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-accent px-4 text-xs font-semibold text-white"
+                    >
+                      <PlayArrow sx={{ fontSize: 16 }} /> Open class
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    disabled={sharingMeetingId === mentorNext.id}
+                    onClick={() => void toggleShareMeetingLink(mentorNext)}
+                    className="inline-flex h-10 items-center rounded-xl border border-rule bg-paper px-4 text-xs font-semibold text-ink hover:border-brand-400"
+                  >
+                    {mentorNext.isLinkShared ? "Hide link" : "Share link with students"}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Courses Teaching */}
+          <section>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-xl font-semibold text-ink">
+                Courses teaching ({data.mentoring.length})
+              </h2>
+              <Link href="/dashboard/mentor" className="text-sm font-semibold text-accent hover:underline">
+                Manage mentor hub
+              </Link>
+            </div>
+            {data.mentoring.length === 0 ? (
+              <div className="rounded-2xl border border-rule bg-white p-6 text-sm text-muted">
+                You are not teaching any course yet. Apply to mentor directly inside any course page.
+              </div>
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {data.mentoring.map((row) => (
+                  <li key={row.id} className="rounded-2xl border border-rule bg-white p-5 shadow-2xs">
+                    <p className="text-xs font-semibold text-accent">{row.course.category}</p>
+                    <h3 className="mt-1 font-display text-base font-semibold text-ink">{row.course.title}</h3>
+                    <p className="mt-2 text-xs text-muted">
+                      {row.course._count?.participants ?? 0} learners enrolled
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Link
+                        href={`/dashboard/mentor/courses/${row.course.slug}`}
+                        className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
+                      >
+                        Teaching workspace
+                      </Link>
+                      <Link
+                        href={`/dashboard/courses/${row.course.slug}/meetings`}
+                        className="rounded-lg border border-rule px-3 py-1.5 text-xs font-semibold text-ink hover:border-brand-400"
+                      >
+                        Meetings
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* 1-on-1 Student Sessions Booked */}
+          <section>
+            <h2 className="mb-3 font-display text-xl font-semibold text-ink">
+              1-on-1 student sessions booked ({mentorOneOnOne.length})
+            </h2>
+            {mentorOneOnOne.length === 0 ? (
+              <div className="rounded-2xl border border-rule bg-white p-5 text-sm text-muted">
+                No upcoming 1-on-1 student sessions booked right now.
+              </div>
+            ) : (
+              <ul className="divide-y divide-rule rounded-2xl border border-rule bg-white">
+                {mentorOneOnOne.map((s) => (
+                  <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+                    <div>
+                      <p className="font-semibold text-ink">
+                        {s.title} {s.learner ? `· Student: ${s.learner.firstName} ${s.learner.lastName}` : ""}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {s.course.title} · {formatDate(s.scheduledAt)} ·{" "}
+                        {new Date(s.scheduledAt).getTime() > now
+                          ? `Starts in ${formatCountdown(new Date(s.scheduledAt).getTime() - now)}`
+                          : "Live"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={sharingMeetingId === s.id}
+                      onClick={() => void toggleShareMeetingLink(s)}
+                      className="rounded-lg bg-brand-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-800"
+                    >
+                      {s.isLinkShared ? "Hide link" : "Add / Share link"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Mentor Applications + Admin Interview Countdown */}
+          <section>
+            <h2 className="mb-3 font-display text-xl font-semibold text-ink">
+              Mentor applications &amp; admin interviews ({data.applications.length})
+            </h2>
+            {data.applications.length === 0 ? (
+              <div className="rounded-2xl border border-rule bg-white p-5 text-sm text-muted">
+                No mentor applications submitted yet. Visit any course to apply.
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {data.applications.map((app) => {
+                  const meta = getApplicationMeta(app.status);
+                  const interviewRemaining = app.interviewAt ? new Date(app.interviewAt).getTime() - now : null;
+                  return (
+                    <li key={app.id} className="rounded-2xl border border-rule bg-white p-5 shadow-2xs">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className={cn("font-semibold uppercase tracking-wider", meta.textColor)}>
+                              {meta.label}
+                            </span>
+                            <span className="text-muted">· Applied {formatDate(app.createdAt)}</span>
+                          </div>
+                          <h3 className="mt-1 font-display text-base font-bold text-ink">{app.course.title}</h3>
+                          <p className="mt-1 text-xs text-ink-2">{meta.desc}</p>
+                          {app.status === "INTERVIEW_SCHEDULED" && app.interviewAt && (
+                            <p className="mt-1.5 text-xs font-semibold text-brand-700">
+                              Admin interview scheduled: {formatDate(app.interviewAt)}
+                              {interviewRemaining !== null && interviewRemaining > 0
+                                ? ` · Countdown: ${formatCountdown(interviewRemaining)}`
+                                : " · Active / Ready"}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {app.status === "INTERVIEW_SCHEDULED" && app.interviewUrl && (
+                            <a
+                              href={app.interviewUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex h-10 items-center rounded-xl bg-brand-700 px-4 text-xs font-semibold text-white hover:bg-brand-800"
+                            >
+                              Join interview
+                            </a>
+                          )}
+                          <Link
+                            href={`/dashboard/mentor/applications/${app.id}`}
+                            className="inline-flex h-10 items-center rounded-xl border border-rule px-4 text-xs font-semibold text-ink hover:border-brand-300"
+                          >
+                            Application details
+                          </Link>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* Quick Navigation Cards */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Link
-          href="/dashboard/messages"
-          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
+        <button
+          type="button"
+          onClick={() => {
+            setRoleMode("seeker");
+            setChatOpen(true);
+          }}
+          className="group cursor-pointer rounded-2xl border border-rule bg-white p-5 text-left shadow-2xs transition hover:border-brand-300"
         >
-          <div className="flex items-center justify-between text-[#025926]">
+          <div className="flex items-center justify-between text-accent">
             <ChatBubbleOutlineOutlined fontSize="small" />
-            {unreadMessages > 0 && (
-              <span className="rounded-full bg-[#025926] px-2 py-0.5 text-[11px] font-semibold text-white">
-                {unreadMessages} unread
+            {data.unreadMessages > 0 && (
+              <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-white">
+                {data.unreadMessages} unread
               </span>
             )}
           </div>
-          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
-            1-on-1 Messages
+          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-accent">
+            Mentor Chats ({data.chattedMentorsCount})
           </h3>
-          <p className="mt-1 text-xs text-muted leading-relaxed">
-            Chat directly with your course mentors or learners in private course threads.
-          </p>
-        </Link>
+          <p className="mt-1 text-xs text-muted">Toggle inline chat drawer or reply to mentors.</p>
+        </button>
 
         <Link
           href="/dashboard/community"
-          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
+          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300"
         >
-          <div className="text-[#025926]">
-            <HowToVote fontSize="small" />
-          </div>
-          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
-            Community &amp; Voting
+          <EmojiEvents className="text-accent" fontSize="small" />
+          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-accent">
+            Community Voting
           </h3>
-          <p className="mt-1 text-xs text-muted leading-relaxed">
-            Vote on upcoming courses, pitch new topics, and explore personalized recommendations.
-          </p>
+          <p className="mt-1 text-xs text-muted">Vote on upcoming courses open to all users.</p>
         </Link>
 
         <Link
           href="/resources"
-          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
+          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300"
         >
-          <div className="text-[#025926]">
-            <MenuBook fontSize="small" />
-          </div>
-          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
-            Free Resources &amp; Tutorials
+          <MenuBook className="text-accent" fontSize="small" />
+          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-accent">
+            Free Resources
           </h3>
-          <p className="mt-1 text-xs text-muted leading-relaxed">
-            Curated reading guides, code templates, and cheat sheets open to everyone.
-          </p>
+          <p className="mt-1 text-xs text-muted">Open modules &amp; notes curated by Admin.</p>
         </Link>
 
         <Link
-          href="/dashboard/mentor"
-          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300 hover:shadow-xs"
+          href="/dashboard/settings"
+          className="group rounded-2xl border border-rule bg-white p-5 shadow-2xs transition hover:border-brand-300"
         >
-          <div className="text-[#025926]">
-            <Handshake fontSize="small" />
-          </div>
-          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-[#025926]">
-            Mentor &amp; Teaching Hub
+          <Handshake className="text-accent" fontSize="small" />
+          <h3 className="mt-3 font-display text-sm font-semibold text-ink group-hover:text-accent">
+            Settings &amp; Resume
           </h3>
-          <p className="mt-1 text-xs text-muted leading-relaxed">
-            Anyone with skill can apply to mentor learners, publish lessons, and earn teaching income.
-          </p>
+          <p className="mt-1 text-xs text-muted">Update your profile and upload resume to apply.</p>
         </Link>
       </section>
     </div>

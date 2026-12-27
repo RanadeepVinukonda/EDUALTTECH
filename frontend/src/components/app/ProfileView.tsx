@@ -26,7 +26,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export default function ProfileView() {
+export default function ProfileView({ embedded = false }: { embedded?: boolean } = {}) {
   const { user, loading, refresh } = useAuth();
   const [editing, setEditing] = useState(false);
   const [firstName, setFirstName] = useState("");
@@ -82,11 +82,15 @@ export default function ProfileView() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
+    <div className={embedded ? "space-y-8" : "mx-auto max-w-5xl space-y-8"}>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Profile</h1>
-          <p className="mt-2 text-[15px] text-muted">Your details across EduAltTech.</p>
+          {embedded ? (
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">Profile &amp; Resume</h2>
+          ) : (
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">Profile</h1>
+          )}
+          <p className="mt-1 text-[15px] text-muted">Update your personal details, bio, and resume across EduAltTech.</p>
         </div>
         {!editing && (
           <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -249,9 +253,9 @@ export default function ProfileView() {
 
           {/* Profile Resume */}
           <div className="mt-6 border-t border-rule pt-6">
-            <h3 className="text-sm font-semibold text-ink mb-2">Resume / Curriculum Vitae</h3>
+            <h3 className="text-sm font-semibold text-ink mb-2">Resume / Curriculum Vitae (Required for Mentor Applications)</h3>
             <p className="text-xs text-muted mb-3">
-              Keep your resume up to date here to make it easier to apply as a mentor.
+              Upload and keep your resume updated here — Admin reviews your resume when you apply to mentor any course.
             </p>
             <ResumeUploader resumeName={user.resumeName} resumeUpdatedAt={user.resumeUpdatedAt} />
           </div>

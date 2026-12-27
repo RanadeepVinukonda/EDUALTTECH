@@ -17,6 +17,7 @@ import MailOutlined from "@mui/icons-material/MailOutlined";
 import Checkbox from "@/components/ui/Checkbox";
 import ErrorState from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
+import PartnerMarqueeTrack from "@/components/landing/PartnerMarqueeTrack";
 import { AdminHeader, ConfirmDialog, FilterSelect, Panel, Skeleton, StatusPill, useAsync } from "./admin-ui";
 import { CmsDialog, Field, MediaPicker, MediaReference, MediaUploadButton, cmsError } from "./cms-ui";
 
@@ -45,6 +46,9 @@ export default function CmsOrganizations() {
   const list = (items.data?.items ?? []).filter(
     (o) => (!type || o.type === type) && (!query || `${o.name} ${o.summary ?? ""}`.toLowerCase().includes(query)),
   );
+  const marqueePreviewLogos = (items.data?.items ?? [])
+    .filter((o) => o.isPublished && Boolean(o.logoUrl))
+    .map((o) => ({ src: o.logoUrl as string, name: o.name }));
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -65,13 +69,29 @@ export default function CmsOrganizations() {
     <div className="space-y-6">
       <AdminHeader
         title="Partners & Organizations"
-        description="Schools, partners, and collaborators. Published records appear on the public Partners page."
+        description="Published partner logos appear live on the Home page scrolling marquee and Partners directory."
         actions={
           <Button size="sm" onClick={() => setCreating(true)}>
             New organization
           </Button>
         }
       />
+
+      {/* Live Home Page Marquee Preview */}
+      <Panel
+        title="Home Page Logo Strip Preview"
+        description="Exact preview of how published partner logos appear scrolling on the public Home page."
+      >
+        {marqueePreviewLogos.length > 0 ? (
+          <div className="rounded-xl border border-rule bg-paper px-4 py-3">
+            <PartnerMarqueeTrack partners={marqueePreviewLogos} />
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">
+            No published organization logos uploaded yet. Add logos below to preview the live marquee.
+          </p>
+        )}
+      </Panel>
 
       <Panel
         title="Organizations"
@@ -322,11 +342,29 @@ function OrgEditor({ item, onClose, onSaved }: { item: OrganizationRow | null; o
             className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-[15px] outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"
           />
         </Field>
-        <Field label="Logo" hint="Pick from the Media Library or upload a new image.">
+        <Field label="Logo" hint="Pick from the Media Library or upload a crisp transparent PNG/SVG logo.">
           <MediaReference url={logoUrl} alt={name} onPick={() => setPicker(true)} onClear={() => setLogoUrl("")} />
           <div className="mt-2">
-            <MediaUploadButton kind="logo" label="Upload a logo" onUploaded={(asset) => setLogoUrl(asset.url)} />
+            <MediaUploadButton kind="logo" label="Upload / replace logo" onUploaded={(asset) => setLogoUrl(asset.url)} />
           </div>
+          {logoUrl && (
+            <div className="mt-3 rounded-xl border border-rule bg-paper p-3">
+              <p className="mb-2 text-xs font-semibold text-ink-2">
+                Home marquee strip appearance preview:
+              </p>
+              <div className="flex h-20 items-center justify-center rounded-lg border border-dashed border-rule bg-[#ffffff] px-6">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={logoUrl}
+                  alt={name || "Partner preview"}
+                  className="h-16 w-auto max-w-[200px] object-contain"
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                If edges look blurry here, upload a higher-resolution PNG/WebP above before saving.
+              </p>
+            </div>
+          )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Website URL" htmlFor="o-site" hint="Public — shown on the Partners page.">

@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "edualttech-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "@prisma/client/wasm": "../node_modules/.prisma/client/wasm.js"
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "APP_ORIGIN": "https://www.edualttech.com",
+    "APP_BASE_URL": "https://www.edualttech.com",
+    "SUPABASE_PUBLIC_BUCKET": "public-assets",
+    "SUPABASE_PRIVATE_BUCKET": "private-assets",
+    "EMAIL_PROVIDER": "brevo",
+    "EMAIL_FROM": "EduAltTech <no-reply@edualttech.com>",
+    "EMAIL_REPLY_TO": "info@edualttech.com",
+    "SENTRY_DSN": "https://ad4f102966efa750205181752b9fbd30@o4512669001383936.ingest.de.sentry.io/4512669007544400",
+    "SENTRY_TRACES_SAMPLE_RATE": "0.05",
+    "LOG_LEVEL": "info"
+  },
+  // Configure these bindings in the Cloudflare Dashboard / wrangler.jsonc before deploy:
+  "routes": [
+    { "pattern": "api.edualttech.com", "custom_domain": true }
+  ],
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "f84152ef03334b93b6243c848712c737" }
+  ],
+  "queues": {
+    "producers": [{ "binding": "NOTIFICATION_QUEUE", "queue": "edualttech-notifications" }],
+    "consumers": [{ "queue": "edualttech-notifications", "max_batch_size": 10, "max_retries": 3 }]
+  },
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "observability": {
+    "enabled": true
+  }
+}

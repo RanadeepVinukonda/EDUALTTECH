@@ -10,7 +10,8 @@ import { getCourseAccess, assertCourseOwner } from "../../lib/course-access.js";
 import { signedUrl, removePrivate, fileExt } from "../../lib/storage.js";
 import { supabaseAdmin } from "../../lib/supabase.js";
 import { config } from "../../config/env.js";
-import { sendEmailBatch, layout, escapeHtml } from "../../lib/email.js";
+import { escapeHtml } from "../../lib/email.js";
+import { dispatchNotificationEvent } from "../../services/notifications.service.js";
 
 const router = Router();
 
@@ -204,31 +205,20 @@ async function notifyLessonUnlocked(courseId: string, lessonTitle: string) {
   ]);
   if (learners.length === 0) return;
 
-  await prisma.notification.createMany({
-    data: learners.map((l) => ({
-      recipientId: l.user.id,
-      title: "New lesson unlocked",
-      body: lessonTitle,
-      courseId,
-    })),
+  await dispatchNotificationEvent({
+    eventType: "announcement.published",
+    recipients: learners.map((l) => ({ userId: l.user.id, email: l.user.email, firstName: l.user.firstName })),
+    courseId,
+    title: "New lesson unlocked",
+    body: lessonTitle,
+    actionUrl: `/dashboard/courses/${course?.slug ?? ""}`,
+    emailSubject: `New lesson unlocked: ${lessonTitle}`,
+    emailTitle: "A new lesson is ready",
+    emailIntroHtml: `<strong>${escapeHtml(lessonTitle)}</strong>${
+      course ? ` in ${escapeHtml(course.title)}` : ""
+    } is now unlocked. Jump back in and keep going.`,
+    emailCtaLabel: "Open course",
   });
-
-  // Best-effort email - delivery must never break the unlock transaction.
-  const url = `${config.appBaseUrl}/dashboard/courses/${course?.slug ?? ""}`;
-  await sendEmailBatch(
-    learners.map((l) => ({
-      to: l.user.email,
-      subject: `New lesson unlocked: ${lessonTitle}`,
-      html: layout(
-        "A new lesson is ready",
-        `Hi ${escapeHtml(l.user.firstName)}, <strong>${escapeHtml(lessonTitle)}</strong>${
-          course ? ` in ${escapeHtml(course.title)}` : ""
-        } is now unlocked. Jump back in and keep going.`,
-        "Open course",
-        url,
-      ),
-    })),
-  );
 }
 
 router.post("/topics/:topicId/lessons", requireAuth, validate({ body: lessonBody }), async (req, res) => {

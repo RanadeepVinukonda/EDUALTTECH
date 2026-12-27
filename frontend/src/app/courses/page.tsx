@@ -6,6 +6,7 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import CheckCircle from "@mui/icons-material/CheckCircle";
 import WorkspacePremium from "@mui/icons-material/WorkspacePremium";
 import CourseBrowser from "@/components/courses/CourseBrowser";
+import CatalogDotBackdrop from "@/components/ui/CatalogDotBackdrop";
 import { publicFetch } from "@/lib/server-api";
 import { siteUrl } from "@/lib/site";
 import {
@@ -89,18 +90,12 @@ export default async function CoursesPage() {
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
       />
 
-      {/* Creative Catalog Header */}
-      <section
-        className="relative overflow-hidden border-b border-rule bg-paper-2"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, rgba(15, 32, 39, 0.06) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
-        }}
-      >
+      {/* Interactive Catalog Header */}
+      <section className="relative overflow-hidden border-b border-rule bg-paper-2">
+        <CatalogDotBackdrop baseColor="#778da9" activeColor="#038c3e" />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(3,140,62,0.1),transparent_55%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(65,90,119,0.10),transparent_55%)]"
         />
 
         <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">

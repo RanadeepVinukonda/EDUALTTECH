@@ -1,33 +1,32 @@
 import "dotenv/config";
+import { config, validateRequiredConfig } from "./config/env.js";
 import { createApp, logStartupFailure } from "./app.js";
-import { config } from "./config/env.js";
+import { disconnectNodePrisma } from "./lib/prisma.js";
 import { logger } from "./utils/logger.js";
-import { prisma } from "./lib/prisma.js";
 
-async function main(): Promise<void> {
-  // A service_role key pasted as the anon key silently breaks every private-file
-  // read (resumes, lesson videos) - storage RLS returns "Object not found".
+async function main() {
+  validateRequiredConfig();
+
   if (config.supabase.serviceRoleKey === config.supabase.anonKey) {
-    logger.error(
-      "SUPABASE_SERVICE_ROLE_KEY equals SUPABASE_ANON_KEY - private file signing (resumes, lesson videos) will fail. Set the real service_role key.",
+    logger.warn(
+      "SUPABASE_SERVICE_ROLE_KEY matches SUPABASE_ANON_KEY - server-side Supabase Storage uploads will fail RLS. Paste the service_role key from Supabase Dashboard → Project Settings → API.",
     );
   }
 
-  const app = createApp();
+  const app = createApp({ isWorker: false });
   const server = app.listen(config.port, () => {
-    logger.info("server listening", { port: config.port, env: config.env });
+    logger.info("backend listening", { port: config.port, env: config.env });
   });
 
-  let shuttingDown = false;
   const shutdown = (signal: string) => {
-    if (shuttingDown) return;
-    shuttingDown = true;
     logger.info("shutting down", { signal });
     server.close(() => {
-      void prisma.$disconnect().finally(() => process.exit(0));
+      disconnectNodePrisma().finally(() => process.exit(0));
     });
+    // Force exit if connections hang beyond grace window.
     setTimeout(() => process.exit(1), 10_000).unref();
   };
+
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));
 }

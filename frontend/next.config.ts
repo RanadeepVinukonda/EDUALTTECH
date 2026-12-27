@@ -16,11 +16,11 @@ const securityHeaders: Array<[string, string]> = [
     "Content-Security-Policy",
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.razorpay.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.razorpay.com https://www.googletagmanager.com https://static.cloudflareinsights.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' https://edualttech.onrender.com https://*.supabase.co https://*.razorpay.com",
+      "connect-src 'self' https://api.edualttech.com https://edualttech.onrender.com https://*.supabase.co https://*.razorpay.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cloudflareinsights.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io",
       "frame-src 'self' https://*.razorpay.com https://*.supabase.co",
       "object-src 'none'",
       "base-uri 'self'",
@@ -106,7 +106,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/(about|services|courses|faq|mentor|partners|polls|resources|team|privacy|terms|refund-policy|contact|complete-registration|forgot-password|reset-password|onboarding)",
+        source: "/(about|services|courses|faq|mentor|partners|polls|resources|team|privacy|terms|refund-policy|contact)",
         headers: [
           {
             key: "Cache-Control",
@@ -132,6 +132,11 @@ const nextConfig: NextConfig = {
             value: "public, s-maxage=300, stale-while-revalidate=3600",
           },
         ],
+      },
+      // Exclude static HTML preview/collage files from search engine indexing.
+      {
+        source: "/:file*.html",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
     ];
   },

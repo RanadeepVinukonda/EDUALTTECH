@@ -254,6 +254,7 @@ export interface PollOptionItem {
   difficulty?: string | null;
   durationWeeks?: number | null;
   estimatedDuration?: string | null;
+  imageUrl?: string | null;
   learningOutcomes?: string[];
   outcomes?: string[];
   votes: number;

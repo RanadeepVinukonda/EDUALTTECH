@@ -117,8 +117,8 @@ function sectionMeta(kind: ParsedSection["kind"]) {
       return {
         eyebrow: "Learning Goal",
         Icon: Explore,
-        cardClass: "border-rule bg-[#ffffff] border-l-4 border-l-[#025926]",
-        iconClass: "border-brand-200 bg-brand-50 text-[#025926]",
+        cardClass: "border-rule bg-[#ffffff] border-l-4 border-l-brand-700",
+        iconClass: "border-brand-200 bg-brand-50 text-brand-700",
       };
     case "idea":
       return {
@@ -132,14 +132,14 @@ function sectionMeta(kind: ParsedSection["kind"]) {
         eyebrow: "Hands-On Activity",
         Icon: Psychology,
         cardClass: "border-brand-300 bg-brand-50/55",
-        iconClass: "border-[#025926] bg-[#025926] text-white",
+        iconClass: "border-brand-700 bg-brand-700 text-white",
       };
     case "check":
       return {
         eyebrow: "Quick Reflection",
         Icon: CheckCircle,
         cardClass: "border-ink-200/90 bg-[#ffffff]",
-        iconClass: "border-ink-200 bg-ink-100/70 text-[#024059]",
+        iconClass: "border-ink-200 bg-ink-100/70 text-brand-600",
       };
     case "mindful":
       return {
@@ -318,13 +318,13 @@ export default function ResourceArticleReader({ article }: Props) {
         className="fixed left-0 right-0 top-16 z-30 h-[3px] bg-brand-100/70"
       >
         <div
-          className="h-full bg-[#038c3e] transition-[width] duration-150 ease-out"
+          className="h-full bg-brand-600 transition-[width] duration-150 ease-out"
           style={{ width: `${scrollPct}%` }}
         />
       </div>
 
       {/* Solid Logo-Green Editorial Tutorial Header */}
-      <header className="border-b border-[#02481f] bg-[#025926] text-white">
+      <header className="border-b border-brand-800 bg-brand-700 text-white">
         <div className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pb-12 lg:px-8">
           <nav aria-label="Breadcrumb" className="mb-6">
             <ol className="flex flex-wrap items-center gap-1.5 text-xs text-white/80 sm:text-sm">
@@ -368,7 +368,7 @@ export default function ResourceArticleReader({ article }: Props) {
           </nav>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-[#024059] px-3 py-1 text-xs font-semibold text-white">
+            <span className="rounded-full bg-brand-600 px-3 py-1 text-xs font-semibold text-white">
               {article.subcategory?.name || article.category?.name || "Free Tutorial"}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-medium text-white">
@@ -380,7 +380,7 @@ export default function ResourceArticleReader({ article }: Props) {
               {article.views.toLocaleString()} reads
             </span>
             {completedLesson && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#ffffff] px-3 py-1 text-xs font-semibold text-[#025926]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#ffffff] px-3 py-1 text-xs font-semibold text-brand-700">
                 <CheckCircle sx={{ fontSize: 14 }} aria-hidden />
                 Completed
               </span>
@@ -415,7 +415,7 @@ export default function ResourceArticleReader({ article }: Props) {
                 className={cn(
                   "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition",
                   isBookmarked
-                    ? "border-white bg-[#ffffff] text-[#025926]"
+                    ? "border-white bg-[#ffffff] text-brand-700"
                     : "border-white/30 bg-white/15 text-white hover:bg-white/25",
                 )}
                 aria-label={isBookmarked ? "Remove bookmark" : "Bookmark tutorial"}
@@ -455,7 +455,7 @@ export default function ResourceArticleReader({ article }: Props) {
               {actionNotice.loginHref && (
                 <Link
                   href={actionNotice.loginHref}
-                  className="font-semibold text-[#025926] underline underline-offset-2 hover:text-brand-800"
+                  className="font-semibold text-brand-700 underline underline-offset-2 hover:text-brand-800"
                 >
                   Sign in →
                 </Link>
@@ -541,8 +541,8 @@ export default function ResourceArticleReader({ article }: Props) {
                           className={cn(
                             "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition",
                             triedActivity
-                              ? "border-[#025926] bg-[#025926] text-white"
-                              : "border-brand-300 bg-[#ffffff] text-[#025926] hover:bg-brand-50",
+                              ? "border-brand-700 bg-brand-700 text-white"
+                              : "border-brand-300 bg-[#ffffff] text-brand-700 hover:bg-brand-50",
                           )}
                         >
                           <CheckCircle sx={{ fontSize: 15 }} aria-hidden />
@@ -570,7 +570,7 @@ export default function ResourceArticleReader({ article }: Props) {
                             persistLocal({ note: val });
                           }}
                           placeholder="Jot down your thoughts or answer here…"
-                          className="mt-2 w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus-visible:border-[#025926] focus-visible:bg-[#ffffff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#025926]/20"
+                          className="mt-2 w-full rounded-xl border border-rule bg-paper px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus-visible:border-brand-700 focus-visible:bg-[#ffffff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700/20"
                         />
                       </div>
                     )}
@@ -604,8 +604,8 @@ export default function ResourceArticleReader({ article }: Props) {
                   className={cn(
                     "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition",
                     completedLesson
-                      ? "border-[#025926] bg-[#025926] text-white"
-                      : "border-brand-300 bg-brand-50 text-[#025926] hover:bg-brand-100",
+                      ? "border-brand-700 bg-brand-700 text-white"
+                      : "border-brand-300 bg-brand-50 text-brand-700 hover:bg-brand-100",
                   )}
                 >
                   <CheckCircle sx={{ fontSize: 16 }} aria-hidden />
@@ -622,7 +622,7 @@ export default function ResourceArticleReader({ article }: Props) {
                     <Link
                       key={tag}
                       href={`/resources?q=${encodeURIComponent(tag)}`}
-                      className="rounded-full border border-rule bg-paper-2 px-3 py-1 text-xs font-medium text-ink-2 transition hover:border-brand-300 hover:bg-brand-50 hover:text-[#025926]"
+                      className="rounded-full border border-rule bg-paper-2 px-3 py-1 text-xs font-medium text-ink-2 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
                     >
                       #{tag}
                     </Link>
@@ -662,11 +662,11 @@ export default function ResourceArticleReader({ article }: Props) {
                   href={`/resources/${article.prevArticle.slug}`}
                   className="group flex flex-col rounded-2xl border border-rule bg-[#ffffff] p-5 shadow-elev1 transition-all hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-elev2"
                 >
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted group-hover:text-[#025926]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted group-hover:text-brand-700">
                     <ArrowBack sx={{ fontSize: 15 }} aria-hidden className="transition-transform group-hover:-translate-x-0.5" />
                     Previous Tutorial
                   </span>
-                  <span className="mt-2 font-display text-base font-semibold text-ink group-hover:text-[#025926]">
+                  <span className="mt-2 font-display text-base font-semibold text-ink group-hover:text-brand-700">
                     {article.prevArticle.title}
                   </span>
                 </Link>
@@ -675,7 +675,7 @@ export default function ResourceArticleReader({ article }: Props) {
                   href="/resources"
                   className="group flex flex-col justify-center rounded-2xl border border-rule bg-[#ffffff] p-5 shadow-elev1 transition-all hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-elev2"
                 >
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted group-hover:text-[#025926]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted group-hover:text-brand-700">
                     <ArrowBack sx={{ fontSize: 15 }} aria-hidden />
                     Back to Library
                   </span>
@@ -690,11 +690,11 @@ export default function ResourceArticleReader({ article }: Props) {
                   href={`/resources/${article.nextArticle.slug}`}
                   className="group flex flex-col items-end rounded-2xl border border-rule bg-[#ffffff] p-5 text-right shadow-elev1 transition-all hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-elev2"
                 >
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted group-hover:text-[#025926]">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted group-hover:text-brand-700">
                     Next Tutorial
                     <ArrowForward sx={{ fontSize: 15 }} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
                   </span>
-                  <span className="mt-2 font-display text-base font-semibold text-ink group-hover:text-[#025926]">
+                  <span className="mt-2 font-display text-base font-semibold text-ink group-hover:text-brand-700">
                     {article.nextArticle.title}
                   </span>
                 </Link>
@@ -725,7 +725,7 @@ export default function ResourceArticleReader({ article }: Props) {
                           className={cn(
                             "block rounded-lg border-l-2 px-3 py-1.5 text-xs leading-relaxed transition-colors",
                             isActive
-                              ? "border-[#025926] bg-brand-50 font-semibold text-[#025926]"
+                              ? "border-brand-700 bg-brand-50 font-semibold text-brand-700"
                               : "border-transparent text-ink-2 hover:bg-paper-2 hover:text-ink",
                           )}
                         >
@@ -754,7 +754,7 @@ export default function ResourceArticleReader({ article }: Props) {
                     </Link>
                     <Link
                       href="/courses"
-                      className="block rounded-xl bg-[#025926] py-2.5 text-center text-xs font-semibold text-white transition hover:bg-brand-800"
+                      className="block rounded-xl bg-brand-700 py-2.5 text-center text-xs font-semibold text-white transition hover:bg-brand-800"
                     >
                       Browse Mentored Courses
                     </Link>

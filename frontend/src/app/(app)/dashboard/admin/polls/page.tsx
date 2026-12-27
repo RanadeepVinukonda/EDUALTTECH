@@ -11,11 +11,12 @@ import EmojiEvents from "@mui/icons-material/EmojiEvents";
 import School from "@mui/icons-material/School";
 import Stop from "@mui/icons-material/Stop";
 import Campaign from "@mui/icons-material/Campaign";
-import { apiDelete, apiGet, apiPost, apiPut } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/lib/api";
 import type { CoursePollItem } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import Spinner from "@/components/ui/Spinner";
 import { CATEGORY_OPTIONS } from "@/components/app/admin/AdminNewCourseWizard";
+import { MediaPicker, MediaReference, MediaUploadButton } from "@/components/app/admin/cms-ui";
 
 interface NewOptionDraft {
   title: string;
@@ -24,6 +25,7 @@ interface NewOptionDraft {
   difficulty: string;
   durationWeeks: number;
   learningOutcomes: string;
+  imageUrl: string;
 }
 
 function statusLabel(status: string) {
@@ -45,6 +47,8 @@ export default function AdminPollsPage() {
   const [allowVoteChange, setAllowVoteChange] = useState(true);
   const [showLiveResults, setShowLiveResults] = useState(true);
   const [publishImmediately, setPublishImmediately] = useState(true);
+  const [pickingOptionIdx, setPickingOptionIdx] = useState<number | null>(null);
+  const [editingOptionImageId, setEditingOptionImageId] = useState<string | null>(null);
   const [optionsDraft, setOptionsDraft] = useState<NewOptionDraft[]>([
     {
       title: "",
@@ -53,6 +57,7 @@ export default function AdminPollsPage() {
       difficulty: "Intermediate",
       durationWeeks: 8,
       learningOutcomes: "Outcome 1, Outcome 2",
+      imageUrl: "",
     },
     {
       title: "",
@@ -61,6 +66,7 @@ export default function AdminPollsPage() {
       difficulty: "Beginner",
       durationWeeks: 6,
       learningOutcomes: "Outcome 1, Outcome 2",
+      imageUrl: "",
     },
   ]);
   const [creating, setCreating] = useState(false);
@@ -122,6 +128,7 @@ export default function AdminPollsPage() {
         difficulty: "Intermediate",
         durationWeeks: 6,
         learningOutcomes: "",
+        imageUrl: "",
       },
     ]);
   }
@@ -160,6 +167,7 @@ export default function AdminPollsPage() {
         description: opt.description.trim(),
         difficulty: opt.difficulty,
         estimatedDuration: `${Number(opt.durationWeeks)} weeks`,
+        imageUrl: opt.imageUrl.trim() || null,
         outcomes: opt.learningOutcomes
           .split(",")
           .map((s) => s.trim())
@@ -193,6 +201,20 @@ export default function AdminPollsPage() {
       alert(err instanceof Error ? err.message : "Failed to create poll");
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function handleUpdateOptionImage(optionId: string, imageUrl: string | null) {
+    setActionLoading(`image-${optionId}`);
+    try {
+      await apiPatch(`/polls/admin/options/${optionId}`, { imageUrl });
+      setSuccessMessage(imageUrl ? "Skill background image updated." : "Skill background image cleared.");
+      setTimeout(() => setSuccessMessage(null), 4000);
+      await loadPolls();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to update skill image");
+    } finally {
+      setActionLoading(null);
     }
   }
 
@@ -559,6 +581,24 @@ export default function AdminPollsPage() {
 
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                           <div className="flex-1 min-w-0">
+                            {opt.imageUrl && (
+                              <div className="mb-2.5 flex items-center gap-3">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={opt.imageUrl}
+                                  alt={opt.title}
+                                  className="h-12 w-24 rounded-md border border-slate-200 object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateOptionImage(opt.id, null)}
+                                  disabled={actionLoading === `image-${opt.id}`}
+                                  className="text-[11px] font-medium text-slate-500 underline underline-offset-2 hover:text-red-700"
+                                >
+                                  Remove bg image
+                                </button>
+                              </div>
+                            )}
                             <div className="flex flex-wrap items-center gap-2 mb-1">
                               <span className="font-mono text-xs font-semibold text-slate-400">
                                 #{rankIdx + 1}
@@ -612,7 +652,15 @@ export default function AdminPollsPage() {
                             </div>
 
                             {/* Conversion to Course Draft */}
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingOptionImageId(opt.id)}
+                                disabled={actionLoading === `image-${opt.id}`}
+                                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                              >
+                                {opt.imageUrl ? "Change bg image" : "Add bg image"}
+                              </button>
                               {!opt.isWinningOption && (
                                 <button
                                   type="button"
@@ -897,6 +945,37 @@ export default function AdminPollsPage() {
                         <p className="mt-1 text-[10px] text-slate-500">Comma-separated; up to 10 skills or takeaways.</p>
                       </div>
                     </div>
+
+                    <div className="mt-3 space-y-2 border-t border-slate-200/80 pt-3">
+                      <label htmlFor={`proposal-image-${idx}`} className="block text-[11px] font-semibold text-slate-700">
+                        Skill bar background image
+                      </label>
+                      <MediaReference
+                        url={opt.imageUrl}
+                        alt={opt.title || `Proposal ${idx + 1}`}
+                        onPick={() => setPickingOptionIdx(idx)}
+                        onClear={() => updateOptionDraft(idx, "imageUrl", "")}
+                      />
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <MediaUploadButton
+                          label="Upload skill background"
+                          onUploaded={(asset) => updateOptionDraft(idx, "imageUrl", asset.url)}
+                        />
+                        <div className="flex flex-col justify-center">
+                          <input
+                            id={`proposal-image-${idx}`}
+                            type="text"
+                            value={opt.imageUrl}
+                            onChange={(e) => updateOptionDraft(idx, "imageUrl", e.target.value)}
+                            placeholder="/media/courses/... or https://..."
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+                          />
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            Shown full-bleed across the voting bar on the homepage.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -921,6 +1000,26 @@ export default function AdminPollsPage() {
           </div>
         </div>
       )}
+
+      <MediaPicker
+        open={pickingOptionIdx !== null || editingOptionImageId !== null}
+        onClose={() => {
+          setPickingOptionIdx(null);
+          setEditingOptionImageId(null);
+        }}
+        onConfirm={(assets) => {
+          const chosen = assets[0];
+          if (!chosen) return;
+          if (pickingOptionIdx !== null) {
+            updateOptionDraft(pickingOptionIdx, "imageUrl", chosen.url);
+            setPickingOptionIdx(null);
+          } else if (editingOptionImageId) {
+            const targetId = editingOptionImageId;
+            setEditingOptionImageId(null);
+            void handleUpdateOptionImage(targetId, chosen.url);
+          }
+        }}
+      />
     </div>
   );
 }

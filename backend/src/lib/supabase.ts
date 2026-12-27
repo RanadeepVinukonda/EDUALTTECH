@@ -2,22 +2,28 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { config } from "../config/env.js";
 import { fastCache } from "../utils/cache.js";
 
-let admin: SupabaseClient | null = null;
-let anon: SupabaseClient | null = null;
+const clientCache = new Map<string, SupabaseClient>();
+
+function cachedClient(url: string, key: string): SupabaseClient {
+  const cacheKey = `${url}:${key.slice(-12)}`;
+  let client = clientCache.get(cacheKey);
+  if (!client) {
+    if (clientCache.size > 8) clientCache.clear();
+    client = createClient(url, key, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    clientCache.set(cacheKey, client);
+  }
+  return client;
+}
 
 /** Service-role client - server-side only, never leaves the backend. */
 export function supabaseAdmin(): SupabaseClient {
-  admin ??= createClient(config.supabase.url, config.supabase.serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  return admin;
+  return cachedClient(config.supabase.url, config.supabase.serviceRoleKey);
 }
 
 export function supabaseAnon(): SupabaseClient {
-  anon ??= createClient(config.supabase.url, config.supabase.anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  return anon;
+  return cachedClient(config.supabase.url, config.supabase.anonKey);
 }
 
 export interface AuthUser {
@@ -35,7 +41,13 @@ export async function getUserByToken(token: string): Promise<AuthUser | null> {
   if (error || !data.user?.email) return null;
 
   const authUser = { id: data.user.id, email: data.user.email };
-  // Cache active token for 60 seconds to avoid repeating remote HTTP handshakes
   fastCache.set(cacheKey, authUser, 60_000);
   return authUser;
+}
+
+/** Purges cached session token immediately on logout or deactivation. */
+export function invalidateCachedToken(token?: string | null): void {
+  if (token) {
+    fastCache.delete(`auth:token:${token}`);
+  }
 }

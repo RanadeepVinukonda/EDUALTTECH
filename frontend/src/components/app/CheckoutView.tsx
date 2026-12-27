@@ -7,6 +7,7 @@ import CheckCircle from "@mui/icons-material/CheckCircle";
 import { apiGet, apiPost, ApiError } from "@/lib/api";
 import { useAuth } from "./AuthProvider";
 import { loadRazorpay, createRazorpay } from "@/lib/razorpay";
+import { trackEvent } from "@/lib/analytics";
 import type { CheckoutPayload, CourseDetailResponse } from "@/lib/app-types";
 import { formatPrice } from "@/lib/format";
 import { notifyError, notifySuccess } from "@/lib/notify";
@@ -25,7 +26,7 @@ function idempotencyKey(courseId: string): string {
   return fresh;
 }
 
-export default function CheckoutView({ slug }: { slug: string }) {
+export default function CheckoutView({ slug, initialMentorId = null }: { slug: string; initialMentorId?: string | null }) {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [detail, setDetail] = useState<CourseDetailResponse | null>(null);
@@ -33,7 +34,7 @@ export default function CheckoutView({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [enrolled, setEnrolled] = useState(false);
   const [deepError, setDeepError] = useState<string | null>(null);
-  const [mentorUserId, setMentorUserId] = useState<string | null>(null);
+  const [mentorUserId, setMentorUserId] = useState<string | null>(initialMentorId);
 
   const load = useCallback(async () => {
     setError(null);
@@ -41,10 +42,13 @@ export default function CheckoutView({ slug }: { slug: string }) {
       const d = await apiGet<CourseDetailResponse>(`/courses/${slug}`);
       setDetail(d);
       if (d.myParticipation) setEnrolled(true);
+      if (initialMentorId && d.course.mentors?.some((m) => m.user.id === initialMentorId && m.free > 0)) {
+        setMentorUserId(initialMentorId);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load this course.");
     }
-  }, [slug]);
+  }, [slug, initialMentorId]);
 
   useEffect(() => {
     void load();
@@ -88,6 +92,11 @@ export default function CheckoutView({ slug }: { slug: string }) {
         mentorUserId: mentorUserId ?? undefined,
         idempotencyKey: idempotencyKey(courseId),
       });
+      trackEvent("begin_checkout", {
+        course_id: courseId,
+        currency: payload.currency,
+        value: payload.amountPaise / 100,
+      });
 
       const ok = await loadRazorpay();
       if (!ok) throw new Error("Could not load the payment window. Check your connection and retry.");
@@ -103,6 +112,12 @@ export default function CheckoutView({ slug }: { slug: string }) {
         handler: async (response) => {
           try {
             await apiPost("/payments/verify", response);
+            trackEvent("purchase", {
+              course_id: courseId,
+              transaction_id: payload.orderNumber,
+              currency: payload.currency,
+              value: payload.amountPaise / 100,
+            });
             sessionStorage.removeItem(`checkout:key:${courseId}`);
             router.push(`/checkout/result?order=${encodeURIComponent(payload.razorpayOrderId)}`);
           } catch (err) {

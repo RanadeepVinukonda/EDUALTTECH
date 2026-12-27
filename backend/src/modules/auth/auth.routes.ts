@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
-import { config, isProd } from "../../config/env.js";
+import { config } from "../../config/env.js";
 import { prisma } from "../../lib/prisma.js";
-import { supabaseAdmin } from "../../lib/supabase.js";
+import { supabaseAdmin, invalidateCachedToken } from "../../lib/supabase.js";
 import { uploadPublic, uploadPrivate, signedUrl, removePrivate, assertUploadable, assertPublicImage, contentTypeFor } from "../../lib/storage.js";
 import { sendEmail, layout } from "../../lib/email.js";
 import { audit } from "../../lib/audit.js";
@@ -218,6 +218,7 @@ router.post(
 router.post("/logout", requireAuth, async (req, res) => {
   const header = req.headers.authorization;
   const token = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+  invalidateCachedToken(token);
   if (token) await supabaseAdmin().auth.admin.signOut(token).catch(() => undefined);
   res.json({ success: true, data: { ok: true } });
 });
@@ -540,6 +541,9 @@ router.post("/oauth/sync", authLimiter, async (req, res) => {
     }
   }
   if (!user) throw ApiError.badRequest("Could not provision your account. Please sign in again.");
+  if (!user.isActive) {
+    throw ApiError.forbidden("This account is deactivated. Reactivate or contact support to continue.");
+  }
   const settled = await applyArchiveDeadline(user);
   res.json({ success: true, data: { user: shape(settled) } });
 });
@@ -554,16 +558,15 @@ function sameOrigin(candidate: string, base: string): boolean {
 
 // ── Dev-only helpers (404 in production) ───────────────────────────
 
-if (!isProd) {
-  router.post(
-    "/dev/confirm-email",
-    validate({ body: z.object({ email: emailSchema }) }),
-    async (req, res) => {
-      const { email } = body<{ email: string }>(req);
-      await prisma.user.updateMany({ where: { email }, data: { emailVerifiedAt: new Date() } });
-      res.json({ success: true, data: { ok: true } });
-    },
-  );
-}
+router.post(
+  "/dev/confirm-email",
+  validate({ body: z.object({ email: emailSchema }) }),
+  async (req, res) => {
+    if (config.isProd) throw ApiError.notFound("Route not found");
+    const { email } = body<{ email: string }>(req);
+    await prisma.user.updateMany({ where: { email }, data: { emailVerifiedAt: new Date() } });
+    res.json({ success: true, data: { ok: true } });
+  },
+);
 
 export default router;

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiPost, ApiError } from "@/lib/api";
 import { hasSession, safeNext, setSessionFromTokens, type AuthTokens } from "@/lib/auth";
+import { trackEvent } from "@/lib/analytics";
 import Button from "@/components/ui/Button";
 import { PasswordField, TextField } from "./Field";
 import OAuthButtons from "./OAuthButtons";
@@ -77,6 +78,7 @@ export default function LoginForm({
         return;
       }
       await setSessionFromTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+      trackEvent("login", { method: "password" });
       // If profile incomplete, send to onboarding first
       const defaultDest = data.user.role === "ADMIN" ? "/dashboard/admin" : "/dashboard";
       const dest = data.user.onboardingDone ? safeNext(next, defaultDest) : "/onboarding";

@@ -173,7 +173,7 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
       <div className={cn(!embedded && "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8")}>
         {/* Logged-out Account Notice */}
         {!user && (
-          <div className="mb-8 flex flex-col justify-between gap-4 rounded-2xl border border-ink-200/80 bg-[#024059] p-5 text-white shadow-elev2 sm:flex-row sm:items-center sm:px-6">
+          <div className="mb-8 flex flex-col justify-between gap-4 rounded-2xl border border-ink-200/80 bg-ink-700 p-5 text-white shadow-elev2 sm:flex-row sm:items-center sm:px-6">
             <div className="flex items-start gap-3.5 sm:items-center">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15 text-white">
                 <Lock fontSize="small" />
@@ -196,7 +196,7 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
               </Link>
               <Link
                 href="/signup"
-                className="inline-flex h-10 items-center justify-center rounded-xl bg-[#038c3e] px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-[#026b2f]"
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-brand-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
               >
                 Create account
               </Link>
@@ -209,8 +209,8 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
           <div className="mb-8 rounded-3xl border border-rule bg-[#ffffff] p-6 shadow-elev1 sm:p-8">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-3xl">
-                <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-[#025926]">
-                  <span className="h-2 w-2 rounded-full bg-[#038c3e]" aria-hidden="true" />
+                <div className="inline-flex items-center gap-2 text-xs font-mono font-semibold uppercase tracking-[0.12em] text-brand-700">
+                  <span className="h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
                   Current Showdown
                 </div>
                 {pollTitle && (
@@ -244,21 +244,21 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
             {isHeadToHead && !resultsHidden && (
               <div className="mt-6 border-t border-rule pt-5">
                 <div className="mb-2 flex items-center justify-between gap-4 text-xs font-semibold">
-                  <span className="truncate text-[#025926]">
+                  <span className="truncate text-brand-700">
                     01 · {options[0].title} ({totalVotes > 0 ? `${firstPct}%` : "0%"})
                   </span>
-                  <span className="truncate text-right text-[#024059]">
+                  <span className="truncate text-right text-ink-700">
                     ({totalVotes > 0 ? `${secondPct}%` : "0%"}) {options[1].title} · 02
                   </span>
                 </div>
                 <div className="flex h-3 w-full overflow-hidden rounded-full bg-paper-2 p-0.5">
                   <div
-                    className="h-full rounded-l-full bg-[#025926] transition-all duration-500"
+                    className="h-full rounded-l-full bg-brand-700 transition-all duration-500"
                     style={{ width: `${totalVotes > 0 ? firstPct : 50}%` }}
                   />
                   <div className="w-0.5 shrink-0 bg-[#ffffff]" />
                   <div
-                    className="h-full rounded-r-full bg-[#024059] transition-all duration-500"
+                    className="h-full rounded-r-full bg-ink-700 transition-all duration-500"
                     style={{ width: `${totalVotes > 0 ? secondPct : 50}%` }}
                   />
                 </div>
@@ -326,8 +326,8 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
                       "flex flex-col overflow-hidden rounded-3xl border-2 bg-[#ffffff] shadow-elev1 transition-all duration-200 hover:-translate-y-1 hover:shadow-elev2",
                       hasVoted
                         ? isAltBrand
-                          ? "border-[#024059] ring-4 ring-[#024059]/10"
-                          : "border-[#025926] ring-4 ring-[#025926]/10"
+                          ? "border-ink-700 ring-4 ring-ink-700/10"
+                          : "border-brand-700 ring-4 ring-brand-700/10"
                         : "border-rule hover:border-brand-300",
                     )}
                   >
@@ -337,7 +337,7 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
                           <span
                             className={cn(
                               "rounded-lg px-2.5 py-1 font-mono text-[11px] font-bold text-white",
-                              isAltBrand ? "bg-[#024059]" : "bg-[#025926]",
+                              isAltBrand ? "bg-ink-700" : "bg-brand-700",
                             )}
                           >
                             Candidate {String(index + 1).padStart(2, "0")}
@@ -384,7 +384,7 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
                             <li key={outc} className="flex items-start gap-2">
                               <CheckCircle
                                 sx={{ fontSize: 15 }}
-                                className={cn("mt-0.5 shrink-0", isAltBrand ? "text-[#024059]" : "text-[#038c3e]")}
+                                className={cn("mt-0.5 shrink-0", isAltBrand ? "text-ink-700" : "text-brand-600")}
                                 aria-hidden
                               />
                               <span>{outc}</span>
@@ -400,7 +400,7 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
                             <div
                               className={cn(
                                 "h-full rounded-full transition-all duration-500 ease-out",
-                                isAltBrand ? "bg-[#024059]" : "bg-[#038c3e]",
+                                isAltBrand ? "bg-ink-700" : "bg-brand-600",
                               )}
                               style={{ width: `${Math.max(percentage, totalVotes > 0 ? 3 : 0)}%` }}
                             />
@@ -417,8 +417,8 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
                             hasVoted
                               ? "bg-ink text-white"
                               : isAltBrand
-                                ? "bg-[#024059] hover:bg-ink-800"
-                                : "bg-[#025926] hover:bg-brand-800",
+                                ? "bg-ink-700 hover:bg-ink-800"
+                                : "bg-brand-700 hover:bg-brand-800",
                           )}
                         >
                           {hasVoted ? (
@@ -452,7 +452,7 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
           <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-5">
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold text-ink sm:text-xl">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#025926] text-white">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand-700 text-white">
                   <Add fontSize="small" />
                 </span>
                 Pitch a course for the next ballot
@@ -469,7 +469,7 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
                     key={idea}
                     type="button"
                     onClick={() => setCustomSkill(idea)}
-                    className="cursor-pointer rounded-lg border border-rule bg-[#ffffff] px-3 py-1.5 text-xs font-medium text-ink-2 shadow-2xs transition hover:border-brand-300 hover:bg-brand-50 hover:text-[#025926]"
+                    className="cursor-pointer rounded-lg border border-rule bg-[#ffffff] px-3 py-1.5 text-xs font-medium text-ink-2 shadow-2xs transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
                   >
                     + {idea}
                   </button>
@@ -483,19 +483,19 @@ export default function CommunityCoursePoll({ embedded = false }: { embedded?: b
                   onChange={(e) => setCustomSkill(e.target.value)}
                   placeholder="Type a course or skill you want us to teach next…"
                   aria-label="Suggest a course or skill"
-                  className="h-11 flex-1 rounded-xl border border-rule bg-[#ffffff] px-4 text-sm text-ink placeholder:text-muted focus:border-[#025926] focus:outline-none focus:ring-2 focus:ring-[#025926]/20"
+                  className="h-11 flex-1 rounded-xl border border-rule bg-[#ffffff] px-4 text-sm text-ink placeholder:text-muted focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
                 />
                 <button
                   type="submit"
                   disabled={suggesting}
-                  className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#025926] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-50"
+                  className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 disabled:opacity-50"
                 >
                   {suggesting ? "Submitting…" : "Submit suggestion"}
                 </button>
               </form>
 
               {suggestMessage && (
-                <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[#025926]">
+                <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-brand-700">
                   <CheckCircle fontSize="inherit" />
                   {suggestMessage}
                 </p>

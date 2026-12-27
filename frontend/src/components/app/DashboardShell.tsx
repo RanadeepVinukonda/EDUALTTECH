@@ -27,22 +27,18 @@ interface NavGroup {
 
 const LEARNER_LINKS: NavLink[] = [
   { href: "/dashboard", label: "Dashboard", exact: true },
-  { href: "/dashboard/messages", label: "Messages" },
+  { href: "/dashboard/courses", label: "Courses" },
   { href: "/dashboard/community", label: "Community" },
-  { href: "/dashboard/mentor", label: "Mentor hub" },
+  { href: "/dashboard/settings", label: "Settings" },
 ];
 
 const LEARNER_GROUPS: NavGroup[] = [
   {
-    label: "Learning",
+    label: "Workspace",
     items: [
       { href: "/dashboard/my-learning", label: "My learning" },
-      { href: "/dashboard/courses", label: "Browse courses" },
-    ],
-  },
-  {
-    label: "Purchases",
-    items: [
+      { href: "/dashboard/mentor", label: "Mentor hub" },
+      { href: "/dashboard/messages", label: "Messages" },
       { href: "/dashboard/orders", label: "Orders" },
       { href: "/dashboard/wishlist", label: "Wishlist" },
     ],
@@ -71,7 +67,7 @@ const ADMIN_GROUPS: NavGroup[] = [
       { href: "/dashboard/admin/users", label: "Users" },
       { href: "/dashboard/admin/mentors", label: "Mentors" },
       { href: "/dashboard/admin/applications", label: "Applications" },
-      { href: "/dashboard/admin/inquiries", label: "Tuition inquiries" },
+      { href: "/dashboard/admin/inquiries", label: "Curriculum & inquiries" },
     ],
   },
   {
@@ -329,11 +325,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                       className="block min-h-11 px-4 py-3 text-sm text-ink-2 transition-colors hover:bg-paper-2 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                     >
                       Admin console
-                    </Link>
-                  )}
-                  {!isAdmin && (
-                    <Link href="/dashboard/profile" role="menuitem" onClick={() => setOpenMenu(null)} className="block min-h-11 px-4 py-3 text-sm text-ink-2 transition-colors hover:bg-paper-2 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                      Profile
                     </Link>
                   )}
                   <Link

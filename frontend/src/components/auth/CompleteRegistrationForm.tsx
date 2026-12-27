@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { apiPost, ApiError } from "@/lib/api";
 import { hasSession, PASSWORD_MIN_LENGTH, safeNext, setSessionFromTokens, type AuthTokens } from "@/lib/auth";
 import { clearSignupFlow, getSignupFlow } from "@/lib/signup-flow";
+import { trackEvent } from "@/lib/analytics";
 import Button from "@/components/ui/Button";
 import { PasswordField, TextField } from "./Field";
 
@@ -69,6 +70,7 @@ export default function CompleteRegistrationForm() {
         { auth: false },
       );
       await setSessionFromTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+      trackEvent("sign_up", { method: "email_otp" });
       clearSignupFlow();
       router.replace(safeNext(flow.next, "/onboarding"));
     } catch (err) {

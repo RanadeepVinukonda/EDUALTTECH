@@ -46,8 +46,8 @@ export default function AdminInquiries() {
   return (
     <div className="space-y-6">
       <AdminHeader
-        title="Tuition & contact inquiries"
-        description="Messages from learners, guardians, and educators, including tuition requests and offers."
+        title="Curriculum, tuition & contact inquiries"
+        description="School curriculum inquiries from the Home page, plus tuition and contact requests."
       />
 
       <Panel
@@ -90,6 +90,9 @@ export default function AdminInquiries() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
+                      {message.subject?.toLowerCase().includes("curriculum") && (
+                        <StatusPill tone="info">School Curriculum</StatusPill>
+                      )}
                       <StatusPill tone={message.handledAt ? "success" : message.isRead ? "warn" : "danger"}>
                         {message.handledAt ? "Handled" : message.isRead ? "Read" : "Unread"}
                       </StatusPill>

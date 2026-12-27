@@ -21,13 +21,15 @@ const PUBLIC_ROUTES: Array<{ path: string; priority: number; freq: MetadataRoute
   { path: "/refund-policy", priority: 0.3, freq: "yearly" },
 ];
 
+const STATIC_LAST_MODIFIED = new Date("2025-12-20T00:00:00.000Z");
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = await siteUrl();
-  const now = new Date();
+  const fallbackDate = STATIC_LAST_MODIFIED;
 
   const staticEntries: MetadataRoute.Sitemap = PUBLIC_ROUTES.map((r) => ({
     url: `${base}${r.path}`,
-    lastModified: now,
+    lastModified: fallbackDate,
     changeFrequency: r.freq,
     priority: r.priority,
   }));
@@ -48,7 +50,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       seenCourseSlugs.add(c.slug);
       courseEntries.push({
         url: `${base}/courses/${c.slug}`,
-        lastModified: now,
+        lastModified: fallbackDate,
         changeFrequency: "weekly",
         priority: 0.8,
       });
@@ -72,10 +74,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const article of articles) {
       if (!article.slug || seenResourceSlugs.has(article.slug)) continue;
       seenResourceSlugs.add(article.slug);
-      const parsedDate = article.createdAt ? new Date(article.createdAt) : now;
+      const parsedDate = article.createdAt ? new Date(article.createdAt) : fallbackDate;
       resourceEntries.push({
         url: `${base}/resources/${article.slug}`,
-        lastModified: Number.isNaN(parsedDate.getTime()) ? now : parsedDate,
+        lastModified: Number.isNaN(parsedDate.getTime()) ? fallbackDate : parsedDate,
         changeFrequency: "weekly",
         priority: 0.7,
       });

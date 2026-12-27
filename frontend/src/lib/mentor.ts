@@ -5,14 +5,14 @@ export const APPLICATION_STATUS_META: Record<
   { label: string; tone: string; next: string }
 > = {
   SUBMITTED: {
-    label: "Submitted",
-    tone: "text-blue-700",
-    next: "Your application is in the review queue. Nothing else is needed from you right now.",
+    label: "In Review",
+    tone: "text-amber-700",
+    next: "Your application is in review. We'll notify you as soon as the admin team reviews it.",
   },
   UNDER_REVIEW: {
-    label: "Under review",
+    label: "In Review",
     tone: "text-amber-700",
-    next: "A reviewer is assessing your application.",
+    next: "Your application is in review. A reviewer is assessing your submission.",
   },
   INTERVIEW_SCHEDULED: {
     label: "Interview scheduled",

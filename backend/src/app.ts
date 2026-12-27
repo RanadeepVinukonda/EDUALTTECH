@@ -16,6 +16,7 @@ import roadmapRoutes from "./modules/courses/roadmap.routes.js";
 import applicationsRoutes from "./modules/applications/applications.routes.js";
 import paymentsRoutes from "./modules/payments/payments.routes.js";
 import meetingsRoutes from "./modules/meetings/meetings.routes.js";
+import announcementsRoutes from "./modules/courses/announcements.routes.js";
 import resourcesRoutes from "./modules/resources/resources.routes.js";
 import chatRoutes from "./modules/chat/chat.routes.js";
 import notificationsRoutes from "./modules/notifications/notifications.routes.js";
@@ -25,16 +26,33 @@ import contactRoutes from "./modules/contact/contact.routes.js";
 import adminRoutes from "./modules/admin/admin.routes.js";
 import cmsRoutes from "./modules/cms/cms.routes.js";
 import pollsRoutes from "./modules/polls/polls.routes.js";
+import analyticsRoutes from "./modules/analytics/analytics.routes.js";
 
-export function createApp() {
+export interface CreateAppOptions {
+  isWorker?: boolean;
+}
+
+export function createApp(options: CreateAppOptions = {}) {
+  const isWorker = Boolean(options.isWorker);
   const app = express();
 
   app.set("trust proxy", 1);
   app.use(requestId);
   app.use(helmet());
-  app.use(cors({ origin: config.appBaseUrl, credentials: true }));
-  app.use(compression());
-  app.use(morgan(config.isProd ? "combined" : "dev"));
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        const allowed = new Set([config.appBaseUrl, config.appOrigin].filter(Boolean));
+        if (!origin || allowed.has(origin)) return callback(null, true);
+        callback(null, false);
+      },
+      credentials: true,
+    }),
+  );
+  if (!isWorker) {
+    app.use(compression());
+    app.use(morgan(config.isProd ? "combined" : "dev"));
+  }
 
   // rawBody kept for webhook HMAC verification (see payments.routes).
   app.use(
@@ -77,10 +95,11 @@ export function createApp() {
   app.use("/api/admin", adminRoutes);
   app.use("/api/cms", cmsRoutes);
   app.use("/api/polls", pollsRoutes);
+  app.use("/api/analytics", analyticsRoutes);
   app.use("/api/auth", authRoutes);
-  // Mounted at /api: course-scoped meeting routes are /courses/:courseId/meetings,
-  // item routes are /meetings/:id - matching the frontend's apiGet paths.
+  // Mounted at /api: course-scoped meeting & announcement routes.
   app.use("/api", meetingsRoutes);
+  app.use("/api", announcementsRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

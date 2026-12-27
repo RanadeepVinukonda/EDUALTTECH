@@ -22,7 +22,9 @@
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "^6.19.3",
     "@prisma/client": "^6.16.2",
+    "@sentry/cloudflare": "^11.29.0",
     "@supabase/supabase-js": "^2.116.0",
     "compression": "^1.8.1",
     "cors": "^2.8.5",
@@ -31,17 +33,21 @@
     "express-rate-limit": "^8.1.0",
     "helmet": "^8.1.0",
     "morgan": "^1.10.0",
+    "pg": "^8.23.1",
     "razorpay": "^2.9.6",
     "zod": "^4.1.5"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.1",
     "@types/morgan": "^1.9.10",
     "@types/node": "^22.18.0",
+    "@types/pg": "^8.23.1",
     "prisma": "^6.16.2",
     "tsx": "^4.20.5",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "wrangler": "^4.177.0"
   }
 }

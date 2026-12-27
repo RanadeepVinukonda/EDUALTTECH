@@ -1,15 +1,71 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import Razorpay from "razorpay";
 import { config } from "../config/env.js";
+import { ApiError } from "../utils/ApiError.js";
 
-let client: Razorpay | null = null;
+export interface RazorpayOrderCreateParams {
+  amount: number;
+  currency: string;
+  receipt: string;
+  notes?: Record<string, string>;
+}
 
-export function razorpay(): Razorpay {
-  if (!config.razorpay.keyId || !config.razorpay.keySecret) {
+export interface RazorpayOrderResponse {
+  id: string;
+  amount: number;
+  currency: string;
+  receipt?: string;
+  status?: string;
+}
+
+export interface RazorpayClient {
+  orders: {
+    create(params: RazorpayOrderCreateParams): Promise<RazorpayOrderResponse>;
+  };
+}
+
+function encodeBasicAuth(keyId: string, keySecret: string): string {
+  const raw = `${keyId}:${keySecret}`;
+  if (typeof btoa === "function") {
+    return btoa(raw);
+  }
+  return Buffer.from(raw, "utf8").toString("base64");
+}
+
+/**
+ * Fetch-based Razorpay REST client (zero Node-specific HTTP SDK dependency),
+ * compatible with both Cloudflare Workers and Node.js.
+ */
+export function razorpay(): RazorpayClient {
+  const { keyId, keySecret } = config.razorpay;
+  if (!keyId || !keySecret) {
     throw new Error("Razorpay is not configured (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET)");
   }
-  client ??= new Razorpay({ key_id: config.razorpay.keyId, key_secret: config.razorpay.keySecret });
-  return client;
+
+  return {
+    orders: {
+      async create(params: RazorpayOrderCreateParams): Promise<RazorpayOrderResponse> {
+        const res = await fetch("https://api.razorpay.com/v1/orders", {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${encodeBasicAuth(keyId, keySecret)}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(params),
+        });
+
+        const payload = (await res.json().catch(() => null)) as
+          | (RazorpayOrderResponse & { error?: { description?: string; code?: string } })
+          | null;
+
+        if (!res.ok || !payload?.id) {
+          const message = payload?.error?.description || `Razorpay order creation failed (${res.status})`;
+          throw new ApiError(res.status >= 500 ? 502 : 400, "PAYMENT_PROVIDER_ERROR", message);
+        }
+
+        return payload;
+      },
+    },
+  };
 }
 
 export function razorpayConfigured(): boolean {

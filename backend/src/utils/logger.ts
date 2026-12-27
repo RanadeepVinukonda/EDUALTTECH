@@ -1,9 +1,10 @@
+import { getRuntimeEnv } from "../config/runtime.js";
+
 type Level = "debug" | "info" | "warn" | "error";
 
 const LEVELS: Record<Level, number> = { debug: 10, info: 20, warn: 30, error: 40 };
-const configured = (process.env.LOG_LEVEL ?? "info") as Level;
 
-const SENSITIVE = /(password|token|secret|authorization|signature|otp)/i;
+const SENSITIVE = /(password|token|secret|authorization|signature|otp|apiKey|apikey)/i;
 
 function scrub(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(scrub);
@@ -19,7 +20,8 @@ function scrub(value: unknown): unknown {
 
 /** Structured JSON logs. Never pass secrets in `meta` - keys matching SENSITIVE are redacted (recursively). */
 function log(level: Level, msg: string, meta?: Record<string, unknown>) {
-  if (LEVELS[level] < LEVELS[configured]) return;
+  const configured = (getRuntimeEnv("LOG_LEVEL") ?? "info") as Level;
+  if (LEVELS[level] < (LEVELS[configured] ?? LEVELS.info)) return;
   const safe = meta ? (scrub(meta) as Record<string, unknown>) : undefined;
   const line = JSON.stringify({ ts: new Date().toISOString(), level, msg, ...safe });
   if (level === "error") console.error(line);

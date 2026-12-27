@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { apiGet } from "@/lib/api";
 import Link from "next/link";
-import type { Application, MyCourses, MentoringRow } from "@/lib/app-types";
+import PlayArrow from "@mui/icons-material/PlayArrow";
+import { apiGet, apiPatch } from "@/lib/api";
+import type { Application, DashboardData, MeetingRow, MentoringRow } from "@/lib/app-types";
 import { APPLICATION_STATUS_META } from "@/lib/mentor";
-import { formatDate } from "@/lib/format";
+import { formatCountdown, formatDate } from "@/lib/format";
+import { notifyError, notifySuccess } from "@/lib/notify";
 import Spinner from "@/components/ui/Spinner";
 import ErrorState from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
@@ -14,17 +16,25 @@ import { meetingLabel } from "@/components/landing/CourseCardLive";
 export default function MentorDashboardView() {
   const [courses, setCourses] = useState<MentoringRow[] | null>(null);
   const [apps, setApps] = useState<Application[] | null>(null);
+  const [upcomingMeetings, setUpcomingMeetings] = useState<MeetingRow[]>([]);
+  const [oneOnOneSessions, setOneOnOneSessions] = useState<MeetingRow[]>([]);
+  const [now, setNow] = useState(() => Date.now());
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [mine, appData] = await Promise.all([
-        apiGet<MyCourses>("/courses/mine"),
+      const [mine, appData, dash] = await Promise.all([
+        apiGet<MyCoursesPayload>("/courses/mine"),
         apiGet<{ applications: Application[] }>("/applications/mine"),
+        apiGet<DashboardData>("/dashboard").catch(() => null),
       ]);
       setCourses(mine.mentoring);
       setApps(appData.applications);
+      const teachingIds = new Set(mine.mentoring.map((m) => m.courseId));
+      setUpcomingMeetings((dash?.upcomingMeetings ?? []).filter((m) => teachingIds.has(m.courseId)));
+      setOneOnOneSessions((dash?.oneOnOneSessions ?? []).filter((m) => teachingIds.has(m.courseId)));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load your mentor area.");
     }
@@ -34,40 +44,105 @@ export default function MentorDashboardView() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  async function toggleShare(m: MeetingRow) {
+    let urlToUse = m.meetingUrl;
+    if (!m.isLinkShared && !urlToUse) {
+      const entered = prompt("Paste meeting link to share with student(s):");
+      if (!entered || !entered.trim()) return;
+      urlToUse = entered.trim();
+    }
+    setBusyId(m.id);
+    try {
+      await apiPatch(`/meetings/${m.id}`, { meetingUrl: urlToUse, isLinkShared: !m.isLinkShared });
+      notifySuccess(!m.isLinkShared ? "Meeting link shared." : "Meeting link hidden.");
+      await load();
+    } catch (err) {
+      notifyError(err instanceof Error ? err.message : "Could not update link sharing.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   if (error) return <ErrorState message={error} onRetry={() => void load()} />;
   if (!courses || !apps) return <Spinner label="Loading mentor area…" />;
 
   const acceptedUnassigned = apps.filter(
     (a) => a.status === "ACCEPTED" && !courses.some((c) => c.course.id === a.course.id),
   );
+  const nextClass = upcomingMeetings[0] ?? null;
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8">
       <header className="flex flex-col gap-2 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink-900">Mentor</h1>
-          <p className="mt-1 text-sm text-slate-600">Assignments and application follow-up, in one place.</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink-900">Mentor Dashboard</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {courses.length} course{courses.length === 1 ? "" : "s"} teaching · {oneOnOneSessions.length} booked 1-on-1 session{oneOnOneSessions.length === 1 ? "" : "s"} · {apps.length} application{apps.length === 1 ? "" : "s"}
+          </p>
         </div>
         <Link
           href="/dashboard/mentor/apply"
           className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-paper px-4 py-2 text-sm font-semibold text-ink-700 transition hover:border-brand-500 hover:text-brand-800"
         >
-          Find a course to teach
+          Apply to mentor a course
         </Link>
       </header>
 
+      {/* Next Scheduled Teaching Session + Link & Countdown */}
+      {nextClass && (
+        <section className="rounded-xl border border-brand-200 bg-white p-5 shadow-2xs">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">
+                Next Class ·{" "}
+                {new Date(nextClass.scheduledAt).getTime() > now
+                  ? `Starts in ${formatCountdown(new Date(nextClass.scheduledAt).getTime() - now)}`
+                  : "Live / Starting"}
+              </p>
+              <h2 className="mt-1 font-display text-lg font-semibold text-ink-900">{nextClass.title}</h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                {nextClass.course.title} · {formatDate(nextClass.scheduledAt)} · {nextClass.durationMin} min
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {nextClass.meetingUrl && (
+                <a
+                  href={nextClass.meetingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
+                >
+                  <PlayArrow sx={{ fontSize: 17 }} /> Open class link
+                </a>
+              )}
+              <button
+                type="button"
+                disabled={busyId === nextClass.id}
+                onClick={() => void toggleShare(nextClass)}
+                className="inline-flex h-10 items-center rounded-lg border border-slate-300 bg-paper px-3.5 text-xs font-semibold text-ink-700 hover:border-brand-500"
+              >
+                {nextClass.isLinkShared ? "Hide from students" : "Share link with students"}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section aria-labelledby="teaching-h">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="teaching-h" className="font-display text-lg font-semibold text-ink-900">Current assignments</h2>
+          <h2 id="teaching-h" className="font-display text-lg font-semibold text-ink-900">Courses teaching</h2>
           <p className="text-xs text-slate-500">{courses.length} assigned course{courses.length === 1 ? "" : "s"}</p>
         </div>
         {courses.length === 0 ? (
-          <div>
-            <EmptyState
-              title="No teaching assignments"
-              description="You are not assigned to teach any course yet. Accepted mentors appear here once assigned. Apply from a course page."
-            />
-          </div>
+          <EmptyState
+            title="No teaching assignments"
+            description="You are not assigned to teach any course yet. Apply directly from any course page."
+          />
         ) : (
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-paper">
             {courses.map((c) => (
@@ -97,12 +172,71 @@ export default function MentorDashboardView() {
                     </div>
                   </dl>
                 </div>
-                <Link
-                  href={`/dashboard/mentor/courses/${c.course.slug}`}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
-                >
-                  Open workspace
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/dashboard/courses/${c.course.slug}/meetings`}
+                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-ink-700 hover:border-brand-500"
+                  >
+                    Live meetings
+                  </Link>
+                  <Link
+                    href={`/dashboard/mentor/courses/${c.course.slug}`}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-800"
+                  >
+                    Open workspace
+                  </Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Booked 1-on-1 Student Sessions */}
+      <section aria-labelledby="one-on-one-h">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 id="one-on-one-h" className="font-display text-lg font-semibold text-ink-900">1-on-1 student sessions booked</h2>
+          <p className="text-xs text-slate-500">{oneOnOneSessions.length} upcoming</p>
+        </div>
+        {oneOnOneSessions.length === 0 ? (
+          <div className="rounded-lg border border-slate-200 bg-paper p-5 text-sm text-slate-600">
+            No upcoming 1-on-1 sessions booked by students yet.
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-paper">
+            {oneOnOneSessions.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+                <div>
+                  <p className="font-semibold text-ink-900">
+                    {s.title} {s.learner ? `· ${s.learner.firstName} ${s.learner.lastName}` : ""}
+                  </p>
+                  <p className="mt-0.5 text-sm text-slate-600">
+                    {s.course.title} · {formatDate(s.scheduledAt)} ·{" "}
+                    {new Date(s.scheduledAt).getTime() > now
+                      ? `Starts in ${formatCountdown(new Date(s.scheduledAt).getTime() - now)}`
+                      : "Live now"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {s.meetingUrl && (
+                    <a
+                      href={s.meetingUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700"
+                    >
+                      Join 1-on-1
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busyId === s.id}
+                    onClick={() => void toggleShare(s)}
+                    className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
+                  >
+                    {s.isLinkShared ? "Shared (click to hide)" : "Add / Share link"}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -111,7 +245,7 @@ export default function MentorDashboardView() {
 
       {acceptedUnassigned.map((a) => (
         <p key={a.id} role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <strong>{a.course.title}</strong>. Your application was accepted, but a teaching assignment is not active yet. Your workspace will appear once assigned.
+          <strong>{a.course.title}</strong>. Your application was accepted, but a teaching assignment is not active yet.
         </p>
       ))}
 
@@ -121,31 +255,48 @@ export default function MentorDashboardView() {
           <p className="text-xs text-slate-500">{apps.length} application{apps.length === 1 ? "" : "s"}</p>
         </div>
         {apps.length === 0 ? (
-          <div>
-            <EmptyState
-              title="No applications yet"
-              description="Apply to teach a course and track its review status here."
-            />
-          </div>
+          <EmptyState
+            title="No applications yet"
+            description="Apply to teach a course and track its review status here."
+          />
         ) : (
           <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200 bg-paper">
             {apps.map((a) => {
               const meta = APPLICATION_STATUS_META[a.status];
+              const interviewMs = a.interviewAt ? new Date(a.interviewAt).getTime() - now : null;
               return (
                 <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
                   <div className="min-w-0">
                     <p className="font-semibold text-ink-900">{a.course.title}</p>
                     <p className="mt-0.5 text-sm text-slate-500">
                       Applied {formatDate(a.createdAt, { dateStyle: "medium" })} ·{" "}
-                      <span className={meta.tone}>{meta.label}</span>
+                      <span className={`font-semibold ${meta.tone}`}>{meta.label}</span>
                     </p>
+                    {a.status === "INTERVIEW_SCHEDULED" && a.interviewAt && (
+                      <p className="mt-1 text-xs font-medium text-indigo-700">
+                        Admin Interview: {formatDate(a.interviewAt)}
+                        {interviewMs !== null && interviewMs > 0 ? ` · Starts in ${formatCountdown(interviewMs)}` : " · Live / Completed"}
+                      </p>
+                    )}
                   </div>
-                  <Link
-                    href={`/dashboard/mentor/applications/${a.id}`}
-                    className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-800 transition hover:bg-brand-50"
-                  >
-                    Review status
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {a.status === "INTERVIEW_SCHEDULED" && a.interviewUrl && (
+                      <a
+                        href={a.interviewUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 px-3.5 text-xs font-semibold text-white hover:bg-brand-800"
+                      >
+                        Join admin interview
+                      </a>
+                    )}
+                    <Link
+                      href={`/dashboard/mentor/applications/${a.id}`}
+                      className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-brand-800 transition hover:bg-brand-50"
+                    >
+                      Details
+                    </Link>
+                  </div>
                 </li>
               );
             })}
@@ -154,4 +305,8 @@ export default function MentorDashboardView() {
       </section>
     </div>
   );
+}
+
+interface MyCoursesPayload {
+  mentoring: MentoringRow[];
 }

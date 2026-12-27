@@ -41,7 +41,12 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 function isValidUrl(v: string): boolean {
-  try { new URL(v); return true; } catch { return false; }
+  try {
+    const parsed = new URL(v);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 function Countdown({ to, now }: { to: string; now: number }) {

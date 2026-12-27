@@ -17,6 +17,7 @@ import {
 } from "@/lib/seo";
 import type { ResourceLearningPathCategory } from "@/lib/types";
 import StructuredResourceLibrary from "@/components/resources/StructuredResourceLibrary";
+import CatalogDotBackdrop from "@/components/ui/CatalogDotBackdrop";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Free Resources & Knowledge Library",
@@ -107,16 +108,10 @@ export default async function ResourcesPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
       />
-      {/* Editorial Dot-Grid Library Header */}
-      <section
-        className="border-b border-rule bg-paper-2 py-12 sm:py-16"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, rgba(15, 32, 39, 0.06) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
-        }}
-      >
-        <div className={wrap}>
+      {/* Interactive Dot-Grid Library Header */}
+      <section className="relative overflow-hidden border-b border-rule bg-paper-2 py-12 sm:py-16">
+        <CatalogDotBackdrop baseColor="#778da9" activeColor="#038c3e" />
+        <div className={`${wrap} relative`}>
           <nav aria-label="Breadcrumb" className="mb-6">
             <ol className="flex items-center gap-1.5 text-sm text-muted">
               <li>

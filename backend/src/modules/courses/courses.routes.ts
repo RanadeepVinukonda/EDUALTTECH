@@ -208,10 +208,10 @@ router.get("/:slug", optionalAuth, async (req, res) => {
         select: { capacity: true, user: { select: { id: true, firstName: true, lastName: true, avatarUrl: true, bio: true } } },
       },
       meetings: {
-        where: { scheduledAt: { gte: new Date() } },
+        where: { scheduledAt: { gte: new Date() }, sessionKind: "COHORT_CLASS" },
         orderBy: { scheduledAt: "asc" },
         take: 5,
-        select: { id: true, title: true, scheduledAt: true, durationMin: true, meetingUrl: true },
+        select: { id: true, title: true, scheduledAt: true, durationMin: true, meetingUrl: true, isLinkShared: true },
       },
       recommendedResources: {
         where: { isPublished: true },
@@ -259,9 +259,6 @@ router.get("/:slug", optionalAuth, async (req, res) => {
 
   const { participants, _count, meetings, ...rest } = course;
   const isStaff = access.isStaff;
-  // Live-session join links are for people actually on the course, never for
-  // anonymous/public visitors or signed-in non-participants browsing the page.
-  const canSeeMeetingLinks = access.isStaff || access.isLearner;
 
   // Free seats per mentor, so a learner can pick a mentor with room at checkout.
   const capDefault = await mentorCapacityDefault();
@@ -287,7 +284,9 @@ router.get("/:slug", optionalAuth, async (req, res) => {
           free: Math.max(0, (m.capacity ?? capDefault) - (assignedMap.get(m.user.id) ?? 0)),
         })),
         enrolledCount: _count.participants,
-        upcomingMeetings: meetings.map((m) => (canSeeMeetingLinks ? m : { ...m, meetingUrl: "" })),
+        upcomingMeetings: meetings.map((m) =>
+          access.isStaff || (access.isLearner && m.isLinkShared) ? m : { ...m, meetingUrl: null },
+        ),
         isStaff,
       },
       access,

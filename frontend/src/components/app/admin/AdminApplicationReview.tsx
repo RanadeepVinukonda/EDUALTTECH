@@ -20,7 +20,7 @@ type Decision = "UNDER_REVIEW" | "INTERVIEW_SCHEDULED" | "ACCEPTED" | "REJECTED"
 
 // Mirrors the backend state machine for UI affordance only — the server is authoritative.
 const TRANSITIONS: Record<ApplicationStatus, Decision[]> = {
-  SUBMITTED: ["UNDER_REVIEW", "INTERVIEW_SCHEDULED", "REJECTED"],
+  SUBMITTED: ["UNDER_REVIEW", "INTERVIEW_SCHEDULED", "ACCEPTED", "REJECTED"],
   UNDER_REVIEW: ["INTERVIEW_SCHEDULED", "ACCEPTED", "REJECTED"],
   INTERVIEW_SCHEDULED: ["INTERVIEW_SCHEDULED", "ACCEPTED", "REJECTED"],
   ACCEPTED: [],

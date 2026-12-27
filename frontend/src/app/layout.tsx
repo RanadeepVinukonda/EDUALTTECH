@@ -13,10 +13,11 @@ import {
 import Chrome from "@/components/layout/Chrome";
 import AuthProvider from "@/components/app/AuthProvider";
 import Toaster from "@/components/ui/Toaster";
+import AnalyticsScripts from "@/components/analytics/AnalyticsScripts";
 import "./globals.css";
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#f7f8f6",
   colorScheme: "light",
   width: "device-width",
   initialScale: 1,
@@ -168,8 +169,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" suppressHydrationWarning className={`${sora.variable} ${inter.variable} ${jetbrains.variable}`}>
       <head>
+        <link rel="preconnect" href="https://api.edualttech.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://edualttech.onrender.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://images.pexels.com" />
+        <link rel="dns-prefetch" href="https://api.edualttech.com" />
         <link rel="dns-prefetch" href="https://edualttech.onrender.com" />
         <link rel="dns-prefetch" href="https://images.pexels.com" />
       </head>
@@ -184,6 +187,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </a>
           <Chrome>{children}</Chrome>
           <Toaster />
+          <AnalyticsScripts />
         </AuthProvider>
       </body>
     </html>

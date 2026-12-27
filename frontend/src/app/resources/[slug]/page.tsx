@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const { data } = await loadArticle(slug);
   const article = data?.article;
-  if (!article) return { title: "Resource" };
+  if (!article) return { title: "Resource", robots: { index: false, follow: false } };
 
   const description = article.description?.slice(0, 160) || "A free learning guide on EduAltTech.";
   const keywords = mergeKeywords(

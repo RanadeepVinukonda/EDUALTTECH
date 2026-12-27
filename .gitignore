@@ -16,6 +16,11 @@ tsconfig.tsbuildinfo
 .hallmark
 .claude
 .freebuff
+.wrangler/
+.dev.vars
+dist-worker/
 *.zip
+design-references/
+frontend/.impeccable/
 
 

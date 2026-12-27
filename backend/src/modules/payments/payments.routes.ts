@@ -10,6 +10,9 @@ import { requireAuth, requireRole } from "../../middlewares/auth.js";
 import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { audit } from "../../lib/audit.js";
+import { dispatchNotificationEvent } from "../../services/notifications.service.js";
+import { trackBusinessEvent } from "../../services/analytics.service.js";
+import { escapeHtml } from "../../lib/email.js";
 
 const router = Router();
 
@@ -72,6 +75,9 @@ router.post(
     if (orderKey) {
       const existing = await prisma.order.findUnique({ where: { idempotencyKey: orderKey }, include: orderInclude });
       if (existing) {
+        if (existing.courseId !== courseId) {
+          throw ApiError.conflict("Checkout session key belongs to another course", "IDEMPOTENCY_CONFLICT");
+        }
         return res.json({ success: true, data: checkoutPayload(existing) });
       }
     }
@@ -130,6 +136,7 @@ router.post(
     });
 
     audit(userId, "order.created", "order", order.id, { courseId, amountPaise: order.amountPaise });
+    await trackBusinessEvent({ eventName: "begin_checkout", courseId, userId, meta: { amountPaise: order.amountPaise } });
     res.status(201).json({ success: true, data: checkoutPayload(updated) });
   },
 );
@@ -211,15 +218,20 @@ router.post("/webhook", async (req, res) => {
   const rawBody = (req as unknown as { rawBody?: Buffer }).rawBody ?? (Buffer.isBuffer(req.body) ? req.body : undefined);
   if (typeof signature !== "string" || !rawBody) throw ApiError.unauthorized("Missing signature");
 
-  const secret = config.razorpay.webhookSecret || config.razorpay.keySecret;
-  if (!secret) throw new ApiError(503, "Payments are not configured.", "PAYMENTS_NOT_CONFIGURED");
+  const secret = config.isProd
+    ? config.razorpay.webhookSecret
+    : config.razorpay.webhookSecret || config.razorpay.keySecret;
+  if (!secret) throw new ApiError(503, "Payments webhook is not configured.", "PAYMENTS_NOT_CONFIGURED");
 
   const ok = verifyHmac(rawBody.toString("utf8"), signature, secret);
   if (!ok) throw ApiError.unauthorized("Invalid webhook signature");
 
   let event: {
     id: string; event: string;
-    payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; amount?: number; error?: unknown } } };
+    payload?: {
+      payment?: { entity?: { id?: string; order_id?: string; method?: string; amount?: number; fee?: number; error_description?: string } };
+      refund?: { entity?: { id?: string; payment_id?: string; amount?: number } };
+    };
   };
   try {
     event = JSON.parse(rawBody.toString("utf8")) as typeof event;
@@ -247,16 +259,24 @@ router.post("/webhook", async (req, res) => {
           expected: order.amountPaise,
           received: entity.amount,
         });
-        await prisma.webhookEvent.update({
-          where: { id: record.id },
-          data: { processed: true, processedAt: new Date() },
-        });
+        const admins = await prisma.user.findMany({ where: { role: "ADMIN", deactivatedAt: null }, select: { id: true, email: true } });
+        if (admins.length > 0) {
+          await dispatchNotificationEvent({
+            eventType: "admin.alert",
+            recipients: admins.map((a) => ({ userId: a.id, email: a.email })),
+            title: "Payment amount mismatch alert",
+            body: `Order ${order.orderNumber} expected ${order.amountPaise} paise but captured ${entity.amount} paise.`,
+            actionUrl: "/dashboard/admin/payments",
+            idempotencyScope: `amt-mismatch:${event.id}`,
+          }).catch(() => undefined);
+        }
         throw ApiError.badRequest("Captured amount does not match the order");
       }
       const result = await fulfillPaidOrder(order.id, {
         razorpayPaymentId: entity.id,
         signature,
         method: entity.method ?? "webhook",
+        gatewayFeePaise: typeof entity.fee === "number" ? entity.fee : undefined,
         rawPayload: event,
       });
       await prisma.webhookEvent.update({
@@ -265,6 +285,72 @@ router.post("/webhook", async (req, res) => {
       });
       return res.json({ success: true, data: { ok: true, alreadyPaid: result.alreadyPaid } });
     }
+  }
+
+  if (event.event === "payment.failed" && entity?.order_id) {
+    const order = await prisma.order.findUnique({
+      where: { razorpayOrderId: entity.order_id },
+      include: { course: { select: { title: true, slug: true } } },
+    });
+    if (order && order.status === "CREATED") {
+      await prisma.order.update({ where: { id: order.id }, data: { status: "FAILED" } });
+      await dispatchNotificationEvent({
+        eventType: "payment.failed",
+        recipients: [{ userId: order.userId }],
+        courseId: order.courseId,
+        title: "Payment failed",
+        body: `Your checkout for ${order.course.title} could not be completed${entity.error_description ? `: ${entity.error_description}` : ""}.`,
+        actionUrl: `/checkout/${order.course.slug}`,
+        emailSubject: `Payment issue for ${order.course.title}`,
+        emailTitle: "Payment did not complete",
+        emailIntroHtml: `Your payment attempt for <strong>${escapeHtml(order.course.title)}</strong> was declined or interrupted${entity.error_description ? ` (${escapeHtml(entity.error_description)})` : ""}. You can safely retry checkout anytime.`,
+        emailCtaLabel: "Retry checkout",
+        idempotencyScope: `payment-fail:${event.id}`,
+      }).catch(() => undefined);
+      audit(order.userId, "order.failed", "order", order.id, { courseId: order.courseId });
+    }
+    await prisma.webhookEvent.update({ where: { id: record.id }, data: { processed: true, processedAt: new Date() } });
+    return res.json({ success: true, data: { ok: true, failed: true } });
+  }
+
+  if (event.event === "refund.processed" && event.payload?.refund?.entity?.payment_id) {
+    const refundEntity = event.payload.refund.entity;
+    const payment = await prisma.payment.findUnique({
+      where: { razorpayPaymentId: refundEntity.payment_id },
+      include: { order: { include: { course: { select: { title: true, slug: true } } } } },
+    });
+    if (payment?.order) {
+      const refundedAmountPaise = typeof refundEntity.amount === "number" ? refundEntity.amount : payment.order.amountPaise;
+      await prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: payment.order.id },
+          data: { status: "REFUNDED", refundedAmountPaise, refundedAt: new Date() },
+        });
+        if (payment.order.mentorUserId && refundedAmountPaise >= payment.order.amountPaise) {
+          await tx.settlementRecord.updateMany({
+            where: {
+              mentorUserId: payment.order.mentorUserId,
+              courseId: payment.order.courseId,
+              status: "PENDING",
+              referenceNote: `Order ${payment.order.orderNumber}`,
+            },
+            data: { status: "CANCELLED" },
+          });
+        }
+      });
+      await dispatchNotificationEvent({
+        eventType: "payment.failed",
+        recipients: [{ userId: payment.order.userId }],
+        courseId: payment.order.courseId,
+        title: "Refund processed",
+        body: `A refund of ${payment.order.currency} ${(refundedAmountPaise / 100).toFixed(2)} for ${payment.order.course.title} has been processed.`,
+        actionUrl: `/dashboard/payments`,
+        idempotencyScope: `refund:${event.id}`,
+      }).catch(() => undefined);
+      audit(payment.order.userId, "order.refunded", "order", payment.order.id, { refundedAmountPaise });
+    }
+    await prisma.webhookEvent.update({ where: { id: record.id }, data: { processed: true, processedAt: new Date() } });
+    return res.json({ success: true, data: { ok: true, refunded: true } });
   }
 
   // Unknown/unsupported event - mark handled so retries stay quiet.

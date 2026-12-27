@@ -97,8 +97,8 @@ export default async function MentorPage() {
   return (
     <div className="bg-paper">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }} />
-      {/* Full-Width Solid Brand-Green Split Hero */}
-      <section className="border-b border-[#02481f] bg-[#025926] text-white">
+      {/* Full-Width Oxford Slate Split Hero */}
+      <section className="border-b border-ink-700 bg-ink-900 text-white">
         <div className={`${wrap} py-12 sm:py-16`}>
           <nav aria-label="Breadcrumb" className="mb-6">
             <ol className="flex items-center gap-1.5 text-sm text-white/80">
@@ -119,7 +119,7 @@ export default async function MentorPage() {
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
             {/* Left Pitch */}
             <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#024059] px-3.5 py-1 text-xs font-semibold text-white">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-semibold text-white">
                 <Handshake sx={{ fontSize: 15 }} aria-hidden />
                 <span>Paid Teaching · Partial Employment</span>
               </div>
@@ -135,7 +135,7 @@ export default async function MentorPage() {
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link
                   href="/dashboard/mentor/apply"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#ffffff] px-6 text-sm font-semibold text-[#025926] shadow-sm transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:text-base"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-semibold text-brand-800 shadow-sm transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:text-base"
                 >
                   Start an application
                   <ArrowForward fontSize="small" aria-hidden />
@@ -166,7 +166,7 @@ export default async function MentorPage() {
                     <li key={item.title} className="flex items-start gap-3 py-4">
                       <CheckCircle
                         sx={{ fontSize: 18 }}
-                        className="mt-0.5 shrink-0 text-[#038c3e]"
+                        className="mt-0.5 shrink-0 text-brand-600"
                         aria-hidden
                       />
                       <div className="min-w-0">
@@ -220,7 +220,7 @@ export default async function MentorPage() {
                 key={title}
                 className="flex flex-col rounded-2xl border border-rule bg-[#ffffff] p-6 shadow-elev1 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-elev2"
               >
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 text-[#025926]">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 text-brand-700">
                   <Icon fontSize="small" aria-hidden />
                 </span>
                 <h3 className="mt-5 font-display text-lg font-semibold text-ink">{title}</h3>
@@ -259,7 +259,7 @@ export default async function MentorPage() {
                   key={s.n}
                   className="flex flex-col rounded-2xl border border-rule bg-[#ffffff] p-6 shadow-elev1"
                 >
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#025926] font-mono text-sm font-bold text-white ring-4 ring-brand-50">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-700 font-mono text-sm font-bold text-white ring-4 ring-brand-50">
                     {s.n}
                   </span>
                   <h3 className="mt-5 font-display text-lg font-semibold text-ink">{s.t}</h3>
@@ -274,7 +274,7 @@ export default async function MentorPage() {
       {/* Full-Width Action & Tracking Status Band */}
       <section className="bg-paper py-12 sm:py-16">
         <div className={wrap}>
-          <div className="overflow-hidden rounded-3xl bg-[#024059] p-6 text-white shadow-elev2 sm:p-10">
+          <div className="overflow-hidden rounded-3xl bg-ink-900 p-6 text-white shadow-elev2 sm:p-10">
             <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-8">
                 <p className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-brand-300">
@@ -294,7 +294,7 @@ export default async function MentorPage() {
               <div className="flex flex-wrap gap-3 lg:col-span-4 lg:flex-col lg:items-stretch">
                 <Link
                   href="/dashboard/mentor/apply"
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#038c3e] px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#026b2f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   Apply to mentor
                   <ArrowForward sx={{ fontSize: 16 }} aria-hidden />

@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { ApiError } from "../utils/ApiError.js";
 import { logger } from "../utils/logger.js";
 import { config } from "../config/env.js";
+import { captureBackendException } from "../lib/sentry.js";
 import { Prisma } from "@prisma/client";
 
 export function notFoundHandler(_req: Request, res: Response): void {
@@ -33,6 +34,11 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
       path: req.originalUrl,
       err: err instanceof Error ? err.message : String(err),
       stack: err instanceof Error ? err.stack?.split("\n").slice(0, 4).join(" | ") : undefined,
+    });
+    captureBackendException(err, {
+      requestId: req.requestId,
+      method: req.method,
+      path: req.originalUrl,
     });
   } else {
     logger.debug("request rejected", {

@@ -1,58 +1,46 @@
 # Design: EduAltTech
 
-The shared interface system for the public site, learning workspace, mentor tools, and administration. Keep each area suited to its task while sharing one visual language.
+The unified design and engineering specification for EduAltTech across public discovery, authentication, learner workspaces, mentor tools, and admin operations.
 
-## System
-- Genre: modern-minimal
-- Shape of the first page: course-led narrative workflow
-- Theme: Coral, adapted to EduAltTech's green brand and local fonts
-- Axes: warm green paper / geometric sans / brand green signal · posture: restrained
-- Material: real course and classroom content, real API data, no invented metrics or testimonials
+## 1. Visual World & Color Direction (EdTech Sapphire & Warm Ivory)
+We replaced the legacy emerald/sage palette with an authoritative, high-readability **Academic Sapphire & Warm Ivory** system built for focused study and dual-track differentiation:
 
-## Tokens
-`frontend/src/app/tokens.css` is the source of truth.
+- **Surface & Paper Neutrals**: Warm Alabaster Paper (`#FAF9F6`) reduces eye strain during long lessons; Cool Slate Wash (`#F2F4F8`) and Crisp Surface Hairlines (`#DCE3EE`) create depth before shadows.
+- **Typography Ink**: Deep Oxford Midnight (`#0F172A`, `17.4:1` on paper) for display/body anchors, Slate Ink-2 (`#334155`, `9.8:1`) for reading paragraphs, and Muted Metadata (`#526075`, `6.0:1` AA).
+- **Primary Action Ramp (`--color-brand-*`)**: Electric Cobalt (`#2563EB`) and Royal Sapphire (`#1D4ED8`, `6.70:1` AA+ with `#FAF9F6` text; `#1E40AF` hover `8.72:1` AAA) anchored on Midnight Sapphire structural panels (`#172554` / `#0B132B`).
+- **Secondary Creative Track (`--color-warm-*`)**: Scholar Amber (`#B45309` / `#78350F` on `#FFFBEB` / `#FEF3C7`) strictly reserved for **Creative & Performing Arts** (`ALTERNATIVE_EDUCATION`) to differentiate tracks cleanly (>180° OKLCH hue separation from Cobalt).
+- **Semantic Status**: Success uses Deep Teal (`#0F766E`), Warning uses Amber (`#B45309`), and Destructive uses Crimson (`#DC2626`).
+
+## 2. Tokens Source of Truth
+[`frontend/src/app/tokens.css`](frontend/src/app/tokens.css) defines every CSS variable (`@theme static`) consumed by Tailwind v4 utilities (`bg-paper`, `text-ink`, `bg-brand-600`, `text-brand-700`, `bg-warm-50`). Never hardcode raw hex accents inside components; use semantic tokens.
 
 ```css
 :root {
-  --color-paper: oklch(98% 0.006 145);
-  --color-paper-2: oklch(96% 0.008 145);
-  --color-paper-3: oklch(92.5% 0.011 145);
-  --color-ink: oklch(20% 0.018 175);
-  --color-ink-2: oklch(34% 0.018 175);
-  --color-muted: oklch(48% 0.018 165);
-  --color-rule: oklch(87% 0.012 145);
-  --color-accent: oklch(41% 0.13 150);
-  --color-accent-ink: oklch(98% 0.006 145);
-  --color-focus: oklch(37% 0.15 150);
-  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-outlier: var(--font-jetbrains), ui-monospace, monospace;
-  --radius-card: 12px;
-  --radius-pill: 9999px;
-  --rule-hair: 1px;
-  --shadow-card: 0 1px 2px oklch(20% 0.01 155 / 0.04);
+  --color-paper: #faf9f6;
+  --color-paper-2: #f2f4f8;
+  --color-paper-3: #e6eaf2;
+  --color-ink: #0f172a;
+  --color-ink-2: #334155;
+  --color-muted: #526075;
+  --color-rule: #dce3ee;
+  --color-accent: #1d4ed8;
+  --color-accent-ink: #faf9f6;
+  --color-focus: #1e40af;
 }
 ```
 
-Spacing, type, motion, and layer scales are declared in `frontend/src/app/tokens.css`. Existing brand green and ink scales remain available to current components; primary controls use the darker accessible green.
+## 3. UI Libraries, Motion & Interactive Craft
+- **Registry Configuration**: [`frontend/components.json`](frontend/components.json) wires the official `@react-bits` shadcn registry (`https://reactbits.dev/r/{name}.json`) into `frontend/src/components/react-bits/`.
+- **React Bits Components (`@react-bits`)**:
+  - `SpotlightCard`: Pointer-reactive edge/surface glow tailored to cobalt (`rgba(37, 99, 235, 0.16)`) for Technical & Engineering cards and amber (`rgba(180, 83, 9, 0.14)`) for Creative & Alternate Arts and featured course cards.
+  - `DotGrid`: Interactive pointer-reactive background mesh texture used lightly on catalog headers (suppressed cleanly under `prefers-reduced-motion`).
+  - `BlurText` / `CountUp`: Used purposefully for focal display headings and metrics with instant non-animated resolution when reduced motion is preferred.
+- **Vanta.js Atmospheric Backdrop (`VantaBackdrop.tsx`)**: Dynamically imported (`ssr: false`) Vanta `NET` WebGL canvas pinned to `#0B132B` / `#2563EB` inside the primary homepage hero band behind a high-contrast scrim (`>12:1` headline contrast), with automatic skip/fallback under `prefers-reduced-motion: reduce`.
+- **Lenis Smooth Scrolling (`SmoothScrollProvider.tsx`)**: Global inertia scroll wrapper mounted in `Chrome`, automatically bypassing `Lenis` when `prefers-reduced-motion: reduce` is enabled and cleaning up listeners/RAF on unmount.
 
-## Controls
-- Primary: deep brand green, light text, 12px radius, 44–52px marketing height.
-- Secondary: paper surface with a visible rule, same radius and height.
-- Workspace controls: compact, with 44px touch targets on small screens.
-
-## Motion
-- Character: calm. Motion communicates state; no autoplay. Reduced-motion preferences disable transitions and animations.
-- Focus is visible immediately. Content remains visible without JavaScript.
-
-## Page variants
-- Home: Settled entry, course and learning discovery lead.
-- Course and resource indexes: search/filter controls and real content lead.
-- Reading and lesson pages: focused content measure with persistent, compact navigation.
-- Learner workspace: task-first overview, course progress, and next action.
-- Mentor workspace: course assignments and teaching tasks.
-- Admin workspace: dense tables and management actions, not marketing cards.
-- Authentication and checkout: focused forms with preserved validation and return paths.
-
-## Exports
-`frontend/src/app/tokens.css` is the source of truth. Tailwind utilities map to the same tokens.
+## 4. Layout & Surface Rules
+- **Refuse AI Slop**: Zero decorative blobs, zero glassmorphic washout on readable text, zero fake statistics/certificates/reviews not backed by Prisma models.
+- **Page Roles**:
+  - **Marketing (`Persuade`)**: Midnight Sapphire hero with Vanta Net backdrop, `AudienceRouter`, `TrustCredibility`, `ValuePrinciples`, React Bits `SpotlightCard` Dual-Track Showcase, Live Courses, `Pathway`, and Midnight closing band.
+  - **Catalog & Resources (`Browse/Read`)**: Warm Ivory Paper canvas, SSR-seeded search/filter bar, interactive `DotGrid` header accent, accessible 4:3 thumbnails, and persistent reading measure.
+  - **Workspace & Admin (`Operate`)**: Clean Sapphire & Slate density, tabular figures (`tabular-nums`), explicit status chips, and instant non-timer skeleton loading.

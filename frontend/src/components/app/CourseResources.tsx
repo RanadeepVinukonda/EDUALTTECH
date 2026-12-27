@@ -218,7 +218,18 @@ export default function CourseResources({ slug }: { slug: string }) {
       }
       return;
     }
-    if (r.url) window.open(r.url, "_blank", "noopener,noreferrer");
+    if (r.url) {
+      try {
+        const parsed = new URL(r.url);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          window.open(r.url, "_blank", "noopener,noreferrer");
+        } else {
+          notifyError("Unsupported link protocol.");
+        }
+      } catch {
+        notifyError("Invalid resource link.");
+      }
+    }
   }
 
   if (loading) return <Spinner label="Loading resources…" />;

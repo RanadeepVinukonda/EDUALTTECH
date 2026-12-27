@@ -126,11 +126,16 @@ admin.use(requireAuth, requireRole("ADMIN"));
 
 admin.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
-    res.on("finish", () => {
+    let invalidated = false;
+    const clearCache = () => {
+      if (invalidated) return;
       if (res.statusCode >= 200 && res.statusCode < 300) {
+        invalidated = true;
         fastCache.deletePattern("cms:");
       }
-    });
+    };
+    res.once("finish", clearCache);
+    res.once("close", clearCache);
   }
   next();
 });

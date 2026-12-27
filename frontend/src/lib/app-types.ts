@@ -86,7 +86,11 @@ export interface MeetingRow {
   title: string;
   scheduledAt: string;
   durationMin: number;
-  meetingUrl: string;
+  meetingUrl: string | null;
+  isLinkShared?: boolean;
+  sessionKind?: "COHORT_CLASS" | "ONE_ON_ONE";
+  learnerUserId?: string | null;
+  learner?: { id: string; firstName: string; lastName: string } | null;
   hasRecording?: boolean;
   courseId: string;
   course: { id: string; slug: string; title: string };
@@ -102,7 +106,32 @@ export interface ApplicationRow {
   id: string;
   status: string;
   createdAt: string;
+  interviewUrl?: string | null;
+  interviewAt?: string | null;
   course: { id: string; slug: string; title: string };
+}
+
+export interface CourseAnnouncementRow {
+  id: string;
+  courseId: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  course: { id: string; slug: string; title: string };
+  author: { id: string; firstName: string; lastName: string; avatarUrl: string | null };
+}
+
+export interface DashboardConversationRow {
+  id: string;
+  courseId: string;
+  learnerUserId: string;
+  mentorUserId: string;
+  createdAt: string;
+  course: { id: string; slug: string; title: string; thumbnailUrl: string | null };
+  learner: MentorMini;
+  mentor: MentorMini;
+  lastMessage: { body: string; createdAt: string; senderId: string } | null;
+  unreadCount: number;
 }
 
 export interface DashboardData {
@@ -110,6 +139,10 @@ export interface DashboardData {
   learning: LearningRow[];
   mentoring: MentoringRow[];
   upcomingMeetings: MeetingRow[];
+  oneOnOneSessions: MeetingRow[];
+  announcements: CourseAnnouncementRow[];
+  conversations: DashboardConversationRow[];
+  chattedMentorsCount: number;
   unreadNotifications: number;
   unreadMessages: number;
   applications: ApplicationRow[];
@@ -454,10 +487,64 @@ export interface AnalyticsTopCourse {
   enrolledCount: number;
 }
 
+export interface AnalyticsSupplyDemandRow {
+  courseId: string;
+  title: string;
+  slug: string;
+  enrolledLearners: number;
+  approvedMentors: number;
+  totalMentorCapacity: number;
+  remainingSeats: number;
+  utilizationPct: number;
+  openPollDemand: number;
+  shortageFlag: boolean;
+  shortageReason: string | null;
+}
+
+export interface AnalyticsFinancialLedger {
+  grossRevenuePaise: number;
+  gatewayFeePaise: number;
+  platformSharePaise: number;
+  mentorSharePaise: number;
+  refundedPaise: number;
+  netRevenuePaise: number;
+  pendingSettlementsPaise: number;
+  paidSettlementsPaise: number;
+  settlementMode: string;
+  note: string;
+}
+
 export interface AnalyticsData {
   range: string;
   series: AnalyticsPoint[];
   topCourses: AnalyticsTopCourse[];
+  usersBreakdown?: {
+    total: number;
+    active: number;
+    admins: number;
+    learners: number;
+    mentors: number;
+  };
+  supplyDemand?: AnalyticsSupplyDemandRow[];
+  applicationsFunnel?: {
+    byStatus: Record<string, number>;
+    avgReviewHours: number;
+  };
+  financialLedger?: AnalyticsFinancialLedger;
+  engagement?: {
+    completedEnrollments: number;
+    totalEnrollments: number;
+    completionRatePct: number;
+    trackedEvents: number;
+  };
+  notificationsSummary?: {
+    unreadInApp: number;
+    queued: number;
+    pending: number;
+    sent: number;
+    failed: number;
+    skipped: number;
+  };
 }
 
 export interface AdminApplicationRow {

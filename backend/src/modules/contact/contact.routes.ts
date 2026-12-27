@@ -6,6 +6,7 @@ import { codeLimiter } from "../../middlewares/rate-limit.js";
 import { validate, body } from "../../middlewares/validate.js";
 import { ApiError } from "../../utils/ApiError.js";
 import { audit } from "../../lib/audit.js";
+import { dispatchNotificationEvent } from "../../services/notifications.service.js";
 
 const router = Router();
 
@@ -25,6 +26,20 @@ router.post(
   async (req, res) => {
     const input = body<{ name: string; email: string; phone?: string | null; subject?: string | null; body: string }>(req);
     const message = await prisma.contactMessage.create({ data: input });
+    const admins = await prisma.user.findMany({
+      where: { role: "ADMIN", deactivatedAt: null },
+      select: { id: true, email: true },
+    });
+    if (admins.length > 0) {
+      await dispatchNotificationEvent({
+        eventType: "meeting.requested",
+        recipients: admins.map((a) => ({ userId: a.id, email: a.email })),
+        title: "New contact / curriculum inquiry",
+        body: `${input.name}: ${input.subject || input.body.slice(0, 100)}`,
+        actionUrl: "/dashboard/admin/inquiries",
+        idempotencyScope: `contact:${message.id}`,
+      }).catch(() => undefined);
+    }
     res.status(201).json({ success: true, data: { id: message.id } });
   },
 );

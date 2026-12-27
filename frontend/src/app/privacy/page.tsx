@@ -62,11 +62,13 @@ const SECTIONS: LegalSection[] = [
   },
   {
     id: "auth-cookies",
-    heading: "Authentication and local storage",
+    heading: "Authentication, cookies, and analytics",
     body: (
       <p>
         We use an authentication provider to manage sign-in sessions. A session is stored in your browser so you
-        stay signed in; signing out clears it. We do not add advertising or third-party tracking cookies.
+        stay signed in; signing out clears it. We do not add advertising cookies. When enabled, optional product
+        analytics runs only after you grant consent via the analytics banner, alongside privacy-preserving aggregate
+        edge traffic metrics without cross-site tracking or personal identifiers.
       </p>
     ),
   },

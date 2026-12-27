@@ -248,8 +248,8 @@ export default function ApplicationForm({ initialCourseSlug }: { initialCourseSl
               <label htmlFor="resume" className="text-sm font-semibold text-ink-700">
                 Resume <span className="text-danger">*</span>
               </label>
-              <Link href="/dashboard/profile" className="text-xs text-brand-600 hover:underline">
-                Manage profile resume
+              <Link href="/dashboard/settings" className="text-xs text-brand-600 hover:underline">
+                Manage resume in Settings
               </Link>
             </div>
 
