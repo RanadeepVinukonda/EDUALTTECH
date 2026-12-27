@@ -98,6 +98,7 @@ export default function Hero() {
 
     mm.add(
       {
+        base: "(min-width: 0px)",
         canHover: "(hover: hover) and (pointer: fine)",
       },
       (context) => {
@@ -701,6 +702,7 @@ export default function Hero() {
 
         eduAnimsRef.current = eduAnims;
         altAnimsRef.current = altAnims;
+        syncTrackPools(currentMode, isOnscreenRef.current);
 
         const stopObserving = observeSectionVisibility(root, (visible) => {
           isOnscreenRef.current = visible;
