@@ -184,9 +184,8 @@ function TextForm({ lesson, ctx, onClose }: { lesson: LessonRow; ctx: Ctx; onClo
     setBusy(true);
     try {
       await apiPatch(`/courses/lessons/${lesson.id}`, {
-        type: "READING",
         textContent: trimmed ? text : null,
-        isPublished: Boolean(trimmed),
+        ...(trimmed ? { isPublished: true } : {}),
       });
       notifySuccess(trimmed ? "Lesson text saved and published to seekers." : "Lesson text cleared.");
       ctx.onChanged();
@@ -347,6 +346,7 @@ function ArticleForm({ lesson, ctx, onClose }: { lesson: LessonRow; ctx: Ctx; on
 
 function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index: number; siblings: LessonRow[]; ctx: Ctx }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuAbove, setMenuAbove] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -506,18 +506,28 @@ function LessonRow({ lesson, index, siblings, ctx }: { lesson: LessonRow; index:
           >
             {lesson.isPublished ? "Unpublish" : "Publish"}
           </Button>
-          <div ref={menuRef}>
+          <div ref={menuRef} className="relative">
             <button
               type="button"
               className={buttonClass("ghost", "sm")}
               aria-label="Add to lesson"
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
+              onClick={() => {
+                if (!menuOpen && menuRef.current) {
+                  const rect = menuRef.current.getBoundingClientRect();
+                  setMenuAbove(window.innerHeight - rect.bottom < 250 && rect.top > 250);
+                }
+                setMenuOpen((v) => !v);
+              }}
             >
               <Add fontSize="small" />
             </button>
             {menuOpen && (
-              <div className="absolute right-0 top-full z-10 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+              <div
+                className={`absolute right-0 z-30 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg ${
+                  menuAbove ? "bottom-full mb-1" : "top-full mt-1"
+                }`}
+              >
                 {[
                   { kind: "text" as Panel, label: "Lesson text", icon: <Article fontSize="small" /> },
                   { kind: "article" as Panel, label: "Knowledge guide", icon: <School fontSize="small" /> },

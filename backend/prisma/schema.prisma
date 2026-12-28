@@ -72,6 +72,69 @@ enum PollStatus {
   CLOSED
 }
 
+enum CourseLifecycleStatus {
+  BLUEPRINT_DRAFT
+  BLUEPRINT_PUBLISHED
+  MENTOR_ASSIGNED
+  MENTOR_ACCEPTED
+  CONTENT_IN_PROGRESS
+  SUBMITTED_FOR_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum UnitContentType {
+  INTRODUCTION
+  READING
+  VIDEO
+  LIVE_SESSION
+  DOUBT_SESSION
+  ASSIGNMENT
+  PRACTICAL_EXERCISE
+  PROJECT
+  EXTERNAL_RESOURCE
+}
+
+enum AssignmentOfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum ReviewDecision {
+  PENDING
+  CHANGES_REQUESTED
+  APPROVED
+}
+
+enum ReviewCommentSeverity {
+  BLOCKER
+  SUGGESTION
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  REVISION_REQUESTED
+  GRADED
+  ACCEPTED
+}
+
+enum AttendanceStatus {
+  REGISTERED
+  JOINED
+  ATTENDED
+  ABSENT
+}
+
+enum DoubtStatus {
+  OPEN
+  RESOLVED
+}
+
 // ────────────────────────────────────────────────────────────────────
 // Identity
 // ────────────────────────────────────────────────────────────────────
@@ -153,6 +216,26 @@ model User {
   notificationDeliveries NotificationDelivery[] @relation("UserNotificationDeliveries")
   settlementsReceived    SettlementRecord[]     @relation("MentorSettlements")
 
+  authoredTemplates           CourseTemplate[]         @relation("TemplateCreator")
+  createdBlueprints           CourseBlueprint[]        @relation("BlueprintCreator")
+  publishedBlueprintVersions  BlueprintVersion[]       @relation("BlueprintVersionPublisher")
+  createdCourseVersions       CourseVersion[]          @relation("CourseVersionCreator")
+  publishedCourseVersions     CourseVersion[]          @relation("CourseVersionPublisher")
+  authorizedMigrations        CourseVersionMigration[] @relation("MigrationAuthorizer")
+  complianceExceptionsAuth    ComplianceException[]    @relation("ComplianceExceptionAuthorizer")
+  readingContentsUpdated      ReadingContent[]         @relation("ReadingUpdater")
+  readingRevisionsAuthored    ReadingRevision[]        @relation("ReadingRevisionAuthor")
+  sessionAttendances          SessionAttendance[]
+  assignmentSubmissionsGraded AssignmentSubmission[]   @relation("AssignmentGrader")
+  projectSubmissionsReviewed  ProjectSubmission[]      @relation("ProjectReviewer")
+  evaluationsGiven            EvaluationResult[]       @relation("EvaluationEvaluator")
+  certificatesEarned          Certificate[]            @relation("UserCertificates")
+  submittedCourseReviews      CourseReview[]           @relation("CourseReviewSubmitter")
+  reviewedCourseReviews       CourseReview[]           @relation("CourseReviewReviewer")
+  reviewCommentsAuthored      ReviewComment[]          @relation("ReviewCommentAuthor")
+  reviewCommentsResolved      ReviewComment[]          @relation("ReviewCommentResolver")
+  approvalActions             ApprovalHistory[]        @relation("ApprovalActor")
+
   @@index([role])
 }
 
@@ -195,7 +278,8 @@ model Course {
   features    String[] @default([]) // up to 4 card highlights (e.g. "8 chapters", "Certificate")
   pricePaise  Int          @default(0) // 0 = free; backend is always authoritative
   currency    String       @default("INR")
-  status      CourseStatus @default(DRAFT)
+  status          CourseStatus          @default(DRAFT)
+  lifecycleStatus CourseLifecycleStatus @default(BLUEPRINT_DRAFT)
 
   createdById String
   createdBy   User         @relation("CourseCreator", fields: [createdById], references: [id])
@@ -204,14 +288,25 @@ model Course {
   roadmapTitle   String?
   roadmapSummary String?
 
-  prerequisites    String[] @default([])
-  learningOutcomes String[] @default([])
-  targetAudience   String[] @default([])
-  durationHours    Int?
+  subcategory         String?
+  prerequisites       String[] @default([])
+  learningOutcomes    String[] @default([])
+  targetAudience      String[] @default([])
+  skillsGained        String[] @default([])
+  careerRelevance     String?
+  language            String   @default("English")
+  recommendedTools    String[] @default([])
+  durationHours       Int?
+  expectedWeeklyHours Int?
+
+  activeBlueprintVersionId String?
+  activePublishedVersionId String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  blueprint            CourseBlueprint?
+  versions             CourseVersion[]
   chapters             Chapter[]
   topics               Topic[]
   lessons              Lesson[]
@@ -225,8 +320,12 @@ model Course {
   wishlist             WishlistItem[]
   conversations        Conversation[]
   recommendedResources ResourceArticle[] @relation("CourseRecommendedResource")
+  approvalHistory      ApprovalHistory[]
+  certificates         Certificate[]
+  versionMigrations    CourseVersionMigration[]
 
   @@index([status, createdAt])
+  @@index([lifecycleStatus])
   @@index([status, category])
   @@index([status, type])
   @@index([category])
@@ -281,27 +380,45 @@ model Lesson {
   course      Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
   topicId     String
   topic       Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  title       String
-  type        LessonType @default(READING)
-  contentUrl  String?
-  textContent String?
-  videoPath   String? // private bucket key for a mentor-uploaded lesson video
-  isPublished Boolean    @default(true)
-  order       Int
-  createdById String
-  createdBy   User       @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  createdAt   DateTime   @default(now())
+  courseVersionId        String?
+  courseVersion          CourseVersion?        @relation(fields: [courseVersionId], references: [id], onDelete: SetNull)
+  blueprintRequirementId String?
+  blueprintRequirement   BlueprintRequirement? @relation(fields: [blueprintRequirementId], references: [id], onDelete: SetNull)
+
+  title         String
+  type          LessonType       @default(READING)
+  unitType      UnitContentType?
+  contentUrl    String?
+  textContent   String?
+  videoPath     String? // private bucket key for a mentor-uploaded lesson video
+  learningObjective String?
+  estimatedMinutes  Int?
+  isMandatory   Boolean          @default(true)
+  prerequisiteLessonId String?
+  completionRuleJson Json?
+  isPublished   Boolean          @default(true)
+  order         Int
+  createdById   String
+  createdBy     User             @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt     DateTime         @default(now())
 
   resourceArticleId String?
   resourceArticle   ResourceArticle? @relation("LessonResourceArticle", fields: [resourceArticleId], references: [id], onDelete: SetNull)
 
-  progress  LessonProgress[]
-  meetings  LiveMeeting[]
-  resources Resource[]
+  readingContent ReadingContent?
+  videoContent   VideoContent?
+  assignments    Assignment[]
+  progress       LessonProgress[]
+  videoProgress  VideoProgress[]
+  meetings       LiveMeeting[]
+  resources      Resource[]
+  doubtMessages  ConversationMessage[]
 
   @@unique([topicId, order])
   @@index([courseId])
   @@index([topicId])
+  @@index([courseVersionId])
+  @@index([blueprintRequirementId])
 }
 
 model LessonProgress {
@@ -329,20 +446,30 @@ model CourseParticipant {
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   role      ParticipationRole
 
-  // LEARNER rows: assigned mentor (transaction-safe seat selection) + progress
-  mentorUserId String?
-  progressPct  Float    @default(0)
-  currentTopicId String?
+  // LEARNER rows: assigned mentor (transaction-safe seat selection) + progress + pinned course version
+  courseVersionId   String?
+  courseVersion     CourseVersion? @relation(fields: [courseVersionId], references: [id], onDelete: SetNull)
+  mentorUserId      String?
+  progressPct       Float    @default(0)
+  currentTopicId    String?
+  lastActiveAt      DateTime?
 
-  // MENTOR rows: seat capacity (null → platform Setting mentor_capacity)
-  capacity  Int?
+  // MENTOR rows: seat capacity + explicit blueprint assignment acceptance
+  capacity          Int?
+  mentorOfferStatus AssignmentOfferStatus?
+  mentorRespondedAt DateTime?
 
   status    EnrollmentStatus @default(ACTIVE)
   enrolledAt DateTime        @default(now())
   completedAt DateTime?
   updatedAt DateTime         @updatedAt
 
-  progress   LessonProgress[]
+  progress              LessonProgress[]
+  videoProgress         VideoProgress[]
+  assignmentSubmissions AssignmentSubmission[]
+  projectSubmissions    ProjectSubmission[]
+  progressSnapshot      CourseProgressSnapshot?
+  certificate           Certificate?
 
   @@unique([courseId, userId])
   @@index([userId, role, status])
@@ -403,15 +530,25 @@ model LiveMeeting {
   description   String?
   scheduledAt   DateTime
   durationMin   Int      @default(60)
+  timezone      String   @default("Asia/Kolkata")
+  provider      String   @default("External")
+  instructions  String?
   meetingUrl    String?
   isLinkShared  Boolean  @default(false)
   sessionKind   String   @default("COHORT_CLASS") // COHORT_CLASS | ONE_ON_ONE
+  meetingKind   String   @default("LIVE_CLASS") // LIVE_CLASS | DOUBT_SESSION | PROJECT_REVIEW | WORKSHOP | OFFICE_HOURS
+  status        String   @default("SCHEDULED") // SCHEDULED | RESCHEDULED | CANCELLED | COMPLETED
+  cancelReason  String?
+  courseVersionId String?
+  courseVersion   CourseVersion? @relation(fields: [courseVersionId], references: [id], onDelete: SetNull)
   learnerUserId String?
   learner       User?    @relation("LiveMeetingLearner", fields: [learnerUserId], references: [id], onDelete: SetNull)
   recordingPath String? // private bucket key for a past session's recording
   createdById   String
   createdBy     User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
   createdAt     DateTime @default(now())
+
+  attendances SessionAttendance[]
 
   @@index([courseId, scheduledAt])
   @@index([learnerUserId, scheduledAt])
@@ -450,6 +587,10 @@ model Resource {
   topic         Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
   lessonId      String?
   lesson        Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  assignmentId  String?
+  assignment    Assignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  projectId     String?
+  project       Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
   ownerId       String
   owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   downloads     Int      @default(0)
@@ -475,6 +616,7 @@ model Conversation {
   mentorUserId  String
   mentor        User     @relation("ConversationMentor", fields: [mentorUserId], references: [id], onDelete: Cascade)
   title         String?
+  doubtStatus   DoubtStatus?
   createdAt     DateTime @default(now())
 
   messages      ConversationMessage[]
@@ -490,10 +632,19 @@ model ConversationMessage {
   senderId       String
   sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
   body           String
+  lessonId       String?
+  lesson         Lesson?      @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  assignmentId   String?
+  assignment     Assignment?  @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  projectId      String?
+  project        Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  attachmentPath String?
+  attachmentName String?
   readAt         DateTime?
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
+  @@index([lessonId])
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -975,4 +1126,583 @@ model AnalyticsEvent {
 
   @@index([eventName, createdAt])
   @@index([courseId, eventName, createdAt])
+}
+
+
+// ────────────────────────────────────────────────────────────────────
+// Curriculum Governance: Templates, Blueprints & Immutable Versions
+// ────────────────────────────────────────────────────────────────────
+
+model CourseTemplate {
+  id            String            @id @default(cuid())
+  slug          String            @unique
+  name          String
+  description   String
+  durationWeeks Int
+  isSystem      Boolean           @default(false)
+  structureJson Json // template skeleton: weeks -> modules -> unit specs + capstone
+  createdById   String?
+  createdBy     User?             @relation("TemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  blueprints    CourseBlueprint[]
+
+  @@index([isSystem, durationWeeks])
+}
+
+model CourseBlueprint {
+  id                   String             @id @default(cuid())
+  courseId             String             @unique
+  course               Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  templateId           String?
+  template             CourseTemplate?    @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  currentVersionNumber Int                @default(1)
+  createdById          String
+  createdBy            User               @relation("BlueprintCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  versions             BlueprintVersion[]
+
+  @@index([templateId])
+}
+
+model BlueprintVersion {
+  id                   String          @id @default(cuid())
+  blueprintId          String
+  blueprint            CourseBlueprint @relation(fields: [blueprintId], references: [id], onDelete: Cascade)
+  versionNumber        Int
+  status               String          @default("DRAFT") // DRAFT | PUBLISHED | SUPERSEDED | ARCHIVED
+  isImmutable          Boolean         @default(false)
+  metadataSnapshotJson Json // outcomes, skillsGained, prerequisites, targetAudience, tools, duration
+  completionRulesJson  Json // configurable completion thresholds (lessons, videoPct, assignments, project, attendance)
+  diffSummaryJson      Json?
+  publishedById        String?
+  publishedBy          User?           @relation("BlueprintVersionPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  publishedAt          DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  weeks                BlueprintWeek[]
+  courseVersions       CourseVersion[]
+
+  @@unique([blueprintId, versionNumber])
+  @@index([blueprintId, status])
+}
+
+model BlueprintWeek {
+  id                 String            @id @default(cuid())
+  blueprintVersionId String
+  blueprintVersion   BlueprintVersion  @relation(fields: [blueprintVersionId], references: [id], onDelete: Cascade)
+  weekNumber         Int
+  title              String
+  summary            String?
+  expectedHours      Float?
+  modules            BlueprintModule[]
+
+  @@unique([blueprintVersionId, weekNumber])
+  @@index([blueprintVersionId])
+}
+
+model BlueprintModule {
+  id           String                 @id @default(cuid())
+  weekId       String
+  week         BlueprintWeek          @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  order        Int
+  title        String
+  description  String?
+  requirements BlueprintRequirement[]
+
+  @@unique([weekId, order])
+  @@index([weekId])
+}
+
+model BlueprintRequirement {
+  id                        String                @id @default(cuid())
+  moduleId                  String
+  module                    BlueprintModule       @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  order                     Int
+  title                     String
+  description               String?
+  learningObjective         String?
+  requiredContentTypes      UnitContentType[]
+  expectedMinutes           Int                   @default(30)
+  isMandatory               Boolean               @default(true)
+  prerequisiteRequirementId String?
+  completionCriteriaJson    Json?
+  assessmentRequirementJson Json?
+
+  projectSpec               BlueprintProjectSpec?
+  lessons                   Lesson[]
+  complianceExceptions      ComplianceException[]
+
+  @@unique([moduleId, order])
+  @@index([moduleId])
+}
+
+model BlueprintProjectSpec {
+  id                       String               @id @default(cuid())
+  requirementId            String               @unique
+  requirement              BlueprintRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  problemDomain            String
+  objective                String
+  expectedSkills           String[]             @default([])
+  complexity               String               @default("INTERMEDIATE") // FOUNDATIONAL | INTERMEDIATE | ADVANCED | CAPSTONE
+  estimatedHours           Float                @default(6)
+  milestonesOutlineJson    Json?
+  deliverables             String[]             @default([])
+  submissionRequirements   String[]             @default([])
+  evaluationDimensionsJson Json?
+  minAcceptanceConditions  String?
+  createdAt                DateTime             @default(now())
+  updatedAt                DateTime             @updatedAt
+}
+
+// ────────────────────────────────────────────────────────────────────
+// Immutable Course Versions, Content & Controlled Migrations
+// ────────────────────────────────────────────────────────────────────
+
+model CourseVersion {
+  id                 String           @id @default(cuid())
+  courseId           String
+  course             Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  blueprintVersionId String
+  blueprintVersion   BlueprintVersion @relation(fields: [blueprintVersionId], references: [id], onDelete: Restrict)
+  versionNumber      Int
+  status             String           @default("DRAFT") // DRAFT | SUBMITTED_FOR_REVIEW | CHANGES_REQUESTED | APPROVED | PUBLISHED | ARCHIVED
+  introJson          Json? // welcome message, mentor bio, intro videoPath/url, expectations, prerequisites, tools, how-to
+  changeSummary      String?
+  createdById        String
+  createdBy          User             @relation("CourseVersionCreator", fields: [createdById], references: [id])
+  publishedById      String?
+  publishedBy        User?            @relation("CourseVersionPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  publishedAt        DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  lessons            Lesson[]
+  meetings           LiveMeeting[]
+  assignments        Assignment[]
+  projects           Project[]
+  rubrics            EvaluationRubric[]
+  participants       CourseParticipant[]
+  reviews            CourseReview[]
+  complianceExceptions ComplianceException[]
+  approvalHistory    ApprovalHistory[]
+  certificates       Certificate[]
+  migrationsFrom     CourseVersionMigration[] @relation("MigrationFromVersion")
+  migrationsTo       CourseVersionMigration[] @relation("MigrationToVersion")
+
+  @@unique([courseId, versionNumber])
+  @@index([courseId, status])
+  @@index([blueprintVersionId])
+}
+
+model CourseVersionMigration {
+  id             String        @id @default(cuid())
+  courseId       String
+  course         Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  fromVersionId  String
+  fromVersion    CourseVersion @relation("MigrationFromVersion", fields: [fromVersionId], references: [id], onDelete: Cascade)
+  toVersionId    String
+  toVersion      CourseVersion @relation("MigrationToVersion", fields: [toVersionId], references: [id], onDelete: Cascade)
+  strategy       String        @default("NEW_ENROLLMENTS_ONLY") // NEW_ENROLLMENTS_ONLY | SAFE_ADDITIVE_PRESERVE_PROGRESS | OPT_IN
+  diffReportJson Json
+  authorizedById String
+  authorizedBy   User          @relation("MigrationAuthorizer", fields: [authorizedById], references: [id])
+  executedAt     DateTime      @default(now())
+
+  @@index([courseId, executedAt])
+}
+
+model ComplianceException {
+  id              String               @id @default(cuid())
+  courseVersionId String
+  courseVersion   CourseVersion        @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  requirementId   String
+  requirement     BlueprintRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  reason          String
+  authorizedById  String
+  authorizedBy    User                 @relation("ComplianceExceptionAuthorizer", fields: [authorizedById], references: [id])
+  createdAt       DateTime             @default(now())
+
+  @@unique([courseVersionId, requirementId])
+}
+
+// ────────────────────────────────────────────────────────────────────
+// Rich Reading Studio, Video Studio & Attendance
+// ────────────────────────────────────────────────────────────────────
+
+model ReadingContent {
+  id              String            @id @default(cuid())
+  lessonId        String            @unique
+  lesson          Lesson            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  richJson        Json
+  sanitizedHtml   String
+  tocJson         Json? // [{ id, text, level }]
+  wordCount       Int               @default(0)
+  readingMinutes  Int               @default(1)
+  draftJson       Json?
+  lastAutosavedAt DateTime?
+  versionNumber   Int               @default(1)
+  updatedById     String?
+  updatedBy       User?             @relation("ReadingUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  revisions       ReadingRevision[]
+}
+
+model ReadingRevision {
+  id               String         @id @default(cuid())
+  readingContentId String
+  readingContent   ReadingContent @relation(fields: [readingContentId], references: [id], onDelete: Cascade)
+  versionNumber    Int
+  richJson         Json
+  changeNote       String?
+  editedById       String?
+  editedBy         User?          @relation("ReadingRevisionAuthor", fields: [editedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime       @default(now())
+
+  @@index([readingContentId, versionNumber])
+}
+
+model VideoContent {
+  id                 String   @id @default(cuid())
+  lessonId           String   @unique
+  lesson             Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  sourceType         String   @default("UPLOAD") // UPLOAD | EXTERNAL_EMBED
+  videoPath          String?
+  externalUrl        String?
+  thumbnailPath      String?
+  durationSeconds    Int?
+  captionsPath       String?
+  transcriptText     String?
+  learningObjectives String[] @default([])
+  metadataJson       Json?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model VideoProgress {
+  id                  String            @id @default(cuid())
+  participantId       String
+  participant         CourseParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  lessonId            String
+  lesson              Lesson            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  lastPositionSeconds Float             @default(0)
+  watchedSeconds      Float             @default(0)
+  completionPct       Float             @default(0)
+  isCompleted         Boolean           @default(false)
+  updatedAt           DateTime          @updatedAt
+
+  @@unique([participantId, lessonId])
+  @@index([lessonId])
+}
+
+model SessionAttendance {
+  id              String           @id @default(cuid())
+  meetingId       String
+  meeting         LiveMeeting      @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status          AttendanceStatus @default(JOINED)
+  joinedAt        DateTime         @default(now())
+  durationMinutes Int              @default(0)
+
+  @@unique([meetingId, userId])
+  @@index([userId])
+}
+
+// ────────────────────────────────────────────────────────────────────
+// Assessments, Domain-Adaptable Projects & Normalized Rubrics
+// ────────────────────────────────────────────────────────────────────
+
+model EvaluationRubric {
+  id              String                @id @default(cuid())
+  courseVersionId String
+  courseVersion   CourseVersion         @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  ownerType       String                @default("PROJECT") // ASSIGNMENT | PROJECT
+  title           String
+  passingScorePct Float                 @default(60)
+  maxScore        Float                 @default(100)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  criteria        EvaluationCriterion[]
+  assignments     Assignment[]
+  projects        Project[]
+
+  @@index([courseVersionId])
+}
+
+model EvaluationCriterion {
+  id                    String             @id @default(cuid())
+  rubricId              String
+  rubric                EvaluationRubric   @relation(fields: [rubricId], references: [id], onDelete: Cascade)
+  order                 Int
+  name                  String
+  description           String?
+  weightPct             Float // validated on server so rubric criteria weights sum to 100
+  maxScore              Float              @default(10)
+  performanceLevelsJson Json? // [{ label, minScore, maxScore, description }]
+
+  results               EvaluationResult[]
+
+  @@unique([rubricId, order])
+}
+
+model Assignment {
+  id                     String                 @id @default(cuid())
+  courseVersionId        String
+  courseVersion          CourseVersion          @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  lessonId               String?
+  lesson                 Lesson?                @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  blueprintRequirementId String?
+  title                  String
+  description            String
+  problemStatement       String
+  instructions           String
+  learningObjectives     String[]               @default([])
+  deadlineAt             DateTime?
+  maxMarks               Float                  @default(100)
+  allowedFormats         String[]               @default(["TEXT", "FILE"])
+  allowResubmission      Boolean                @default(true)
+  maxAttempts            Int                    @default(3)
+  latePolicy             String                 @default("ALLOW_WITH_PENALTY") // ALLOW | ALLOW_WITH_PENALTY | BLOCK
+  latePenaltyPct         Float                  @default(10)
+  rubricId               String?
+  rubric                 EvaluationRubric?      @relation(fields: [rubricId], references: [id], onDelete: SetNull)
+  isPublished            Boolean                @default(false)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  submissions            AssignmentSubmission[]
+  resources              Resource[]
+  doubtMessages          ConversationMessage[]
+
+  @@index([courseVersionId])
+  @@index([lessonId])
+}
+
+model AssignmentSubmission {
+  id                   String             @id @default(cuid())
+  assignmentId         String
+  assignment           Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  learnerParticipantId String
+  learnerParticipant   CourseParticipant  @relation(fields: [learnerParticipantId], references: [id], onDelete: Cascade)
+  attemptNumber        Int                @default(1)
+  status               SubmissionStatus   @default(DRAFT)
+  textContent          String?
+  submissionUrl        String?
+  repoUrl              String?
+  attachmentPaths      String[]           @default([])
+  submittedAt          DateTime?
+  score                Float?
+  feedback             String?
+  gradedById           String?
+  gradedBy             User?              @relation("AssignmentGrader", fields: [gradedById], references: [id], onDelete: SetNull)
+  gradedAt             DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  evaluationResults    EvaluationResult[]
+
+  @@unique([assignmentId, learnerParticipantId, attemptNumber])
+  @@index([learnerParticipantId, status])
+}
+
+model Project {
+  id                         String                @id @default(cuid())
+  courseVersionId            String
+  courseVersion              CourseVersion         @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  blueprintProjectSpecId     String?
+  title                      String
+  overview                   String
+  problemStatement           String
+  background                 String?
+  objectives                 String[]              @default([])
+  targetUseCase              String?
+  requiredSkills             String[]              @default([])
+  difficulty                 String                @default("INTERMEDIATE")
+  estimatedHours             Float                 @default(8)
+  functionalRequirements     String[]              @default([])
+  technicalRequirements      String[]              @default([])
+  nonFunctionalRequirements  String[]              @default([])
+  tools                      String[]              @default([])
+  constraints                String[]              @default([])
+  expectedBehavior           String?
+  domainSubmissionSchemaJson Json? // domain-specific deliverable fields (repo, figma, field observations, demo video, slides)
+  rubricId                   String?
+  rubric                     EvaluationRubric?     @relation(fields: [rubricId], references: [id], onDelete: SetNull)
+  isPublished                Boolean               @default(false)
+  createdAt                  DateTime              @default(now())
+  updatedAt                  DateTime              @updatedAt
+
+  milestones                 ProjectMilestone[]
+  submissions                ProjectSubmission[]
+  resources                  Resource[]
+  doubtMessages              ConversationMessage[]
+
+  @@index([courseVersionId])
+}
+
+model ProjectMilestone {
+  id                String              @id @default(cuid())
+  projectId         String
+  project           Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  order             Int
+  title             String
+  instructions      String
+  deliverables      String[]            @default([])
+  submissionFormats String[]            @default(["FILE", "URL"])
+  deadlineAt        DateTime?
+  isRequired        Boolean             @default(true)
+
+  submissions       ProjectSubmission[]
+
+  @@unique([projectId, order])
+}
+
+model ProjectSubmission {
+  id                   String             @id @default(cuid())
+  projectId            String
+  project              Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestoneId          String?
+  milestone            ProjectMilestone?  @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  learnerParticipantId String
+  learnerParticipant   CourseParticipant  @relation(fields: [learnerParticipantId], references: [id], onDelete: Cascade)
+  attemptNumber        Int                @default(1)
+  status               SubmissionStatus   @default(DRAFT)
+  notes                String?
+  linksJson            Json?
+  attachmentPaths      String[]           @default([])
+  submittedAt          DateTime?
+  weightedScore        Float?
+  mentorFeedback       String?
+  reviewedById         String?
+  reviewedBy           User?              @relation("ProjectReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt           DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  evaluationResults    EvaluationResult[]
+
+  @@index([projectId, learnerParticipantId])
+  @@index([milestoneId, learnerParticipantId])
+}
+
+model EvaluationResult {
+  id                     String                @id @default(cuid())
+  criterionId            String
+  criterion              EvaluationCriterion   @relation(fields: [criterionId], references: [id], onDelete: Cascade)
+  assignmentSubmissionId String?
+  assignmentSubmission   AssignmentSubmission? @relation(fields: [assignmentSubmissionId], references: [id], onDelete: Cascade)
+  projectSubmissionId    String?
+  projectSubmission      ProjectSubmission?    @relation(fields: [projectSubmissionId], references: [id], onDelete: Cascade)
+  scoreAwarded           Float
+  selectedLevel          String?
+  comment                String?
+  evaluatedById          String?
+  evaluatedBy            User?                 @relation("EvaluationEvaluator", fields: [evaluatedById], references: [id], onDelete: SetNull)
+  createdAt              DateTime              @default(now())
+
+  @@index([assignmentSubmissionId])
+  @@index([projectSubmissionId])
+}
+
+// ────────────────────────────────────────────────────────────────────
+// Completion Evaluation, Governance Reviews & Verifiable Certificates
+// ────────────────────────────────────────────────────────────────────
+
+model CourseProgressSnapshot {
+  id                      String            @id @default(cuid())
+  participantId           String            @unique
+  participant             CourseParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  overallPct              Float             @default(0)
+  lessonsPct              Float             @default(0)
+  assignmentsPct          Float             @default(0)
+  projectsPct             Float             @default(0)
+  attendancePct           Float             @default(0)
+  isEligibleForCertificate Boolean          @default(false)
+  breakdownJson           Json
+  evaluatedAt             DateTime          @default(now())
+}
+
+model Certificate {
+  id                        String            @id @default(cuid())
+  certificateNumber         String            @unique
+  participantId             String            @unique
+  participant               CourseParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  userId                    String
+  user                      User              @relation("UserCertificates", fields: [userId], references: [id], onDelete: Cascade)
+  courseId                  String
+  course                    Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseVersionId           String?
+  courseVersion             CourseVersion?    @relation(fields: [courseVersionId], references: [id], onDelete: SetNull)
+  learnerName               String
+  courseTitle               String
+  mentorNames               String
+  completionRulesSnapshotJson Json
+  issuedAt                  DateTime          @default(now())
+  revokedAt                 DateTime?
+
+  @@index([userId])
+  @@index([courseId])
+}
+
+model CourseReview {
+  id                   String          @id @default(cuid())
+  courseVersionId      String
+  courseVersion        CourseVersion   @relation(fields: [courseVersionId], references: [id], onDelete: Cascade)
+  submittedById        String
+  submittedBy          User            @relation("CourseReviewSubmitter", fields: [submittedById], references: [id])
+  submittedAt          DateTime        @default(now())
+  status               ReviewDecision  @default(PENDING)
+  complianceReportJson Json
+  qaReportJson         Json
+  reviewerId           String?
+  reviewer             User?           @relation("CourseReviewReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  decidedAt            DateTime?
+
+  comments             ReviewComment[]
+
+  @@index([courseVersionId, status])
+}
+
+model ReviewComment {
+  id             String                @id @default(cuid())
+  courseReviewId String
+  courseReview   CourseReview          @relation(fields: [courseReviewId], references: [id], onDelete: Cascade)
+  targetType     String // COURSE | WEEK | MODULE | LESSON | READING | VIDEO | ASSIGNMENT | PROJECT | LIVE_SESSION
+  targetId       String
+  comment        String
+  severity       ReviewCommentSeverity @default(BLOCKER)
+  authorId       String
+  author         User                  @relation("ReviewCommentAuthor", fields: [authorId], references: [id])
+  isResolved     Boolean               @default(false)
+  resolvedById   String?
+  resolvedBy     User?                 @relation("ReviewCommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt     DateTime?
+  resolutionNote String?
+  createdAt      DateTime              @default(now())
+
+  @@index([courseReviewId, isResolved])
+}
+
+model ApprovalHistory {
+  id              String        @id @default(cuid())
+  courseId        String
+  course          Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseVersionId String?
+  courseVersion   CourseVersion? @relation(fields: [courseVersionId], references: [id], onDelete: SetNull)
+  fromState       String
+  toState         String
+  actorId         String
+  actor           User          @relation("ApprovalActor", fields: [actorId], references: [id])
+  reason          String?
+  createdAt       DateTime      @default(now())
+
+  @@index([courseId, createdAt])
 }

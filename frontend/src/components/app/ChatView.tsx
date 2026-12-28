@@ -275,26 +275,31 @@ export default function ChatView({ courseId, title, compact = false, roster }: {
               <p className="p-6 text-sm text-slate-500">Select a conversation.</p>
             ) : (
               <>
-                <header className="flex items-center justify-between gap-3 border-b border-slate-200 p-4">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-ink-900">
+                <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="truncate font-semibold text-ink-900"
+                      title={`${peerOf(selected, user.id).firstName} ${peerOf(selected, user.id).lastName}`.trim()}
+                    >
                       {peerOf(selected, user.id).firstName} {peerOf(selected, user.id).lastName}
                     </p>
-                    <p className="text-xs text-slate-500">{selected.course.title}</p>
+                    <p className="truncate text-xs text-slate-500" title={selected.course.title}>
+                      {selected.course.title}
+                    </p>
                   </div>
-                  <button type="button" className={buttonClass("ghost", "sm")} onClick={() => select(null)}>
+                  <button type="button" className={buttonClass("ghost", "sm", "shrink-0")} onClick={() => select(null)}>
                     <span className={compact ? "" : "lg:hidden"}>Back</span>
                     <span className={compact ? "hidden" : "hidden lg:inline"}>Close</span>
                   </button>
                 </header>
 
                 {/* Asynchronous mentorship availability */}
-                <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs text-slate-600 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    <span>Asynchronous questions · Mentor responses depend on availability</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-xs text-slate-600">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                    <span className="truncate">Asynchronous · replies by availability</span>
                   </div>
-                  <span className="text-[11px] text-slate-400">Course-Scoped</span>
+                  <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">Course</span>
                 </div>
 
                 <div className={cn("flex flex-1 flex-col gap-2 overflow-y-auto p-4", compact ? "max-h-[50vh] min-h-[16rem]" : "max-h-[60vh] min-h-[24rem]")}>

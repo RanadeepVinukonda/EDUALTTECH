@@ -40,8 +40,8 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
     </>
   );
 
-  // Dashboard routes supply their own shell and auth redirects.
-  if (matches("/dashboard")) return bare;
+  // Dashboard and dedicated course player routes supply their own shell and auth redirects.
+  if (matches("/dashboard") || matches("/learn")) return bare;
 
   if (AUTH_BARE.some(matches)) return bare;
 

@@ -14,9 +14,16 @@ export type NotificationEventType =
   | "meeting.requested"
   | "meeting.scheduled"
   | "class.scheduled"
+  | "class.updated"
   | "class.reminder"
   | "announcement.published"
   | "mentor.replied"
+  | "mentor.assigned"
+  | "submission.received"
+  | "submission.evaluated"
+  | "course.approved"
+  | "course.changes_requested"
+  | "course.completed"
   | "one_on_one.booked"
   | "admin.alert";
 

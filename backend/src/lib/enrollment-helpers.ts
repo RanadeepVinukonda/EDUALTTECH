@@ -26,11 +26,21 @@ export async function enrollLearner(
   });
   if (existing) return existing.id;
 
-  const course = await tx.course.findUnique({ where: { id: courseId }, select: { title: true } });
+  const course = await tx.course.findUnique({
+    where: { id: courseId },
+    select: { title: true, activePublishedVersionId: true },
+  });
   const mentorUserId = await resolveMentor(tx, courseId, preferredMentorUserId);
 
   const participant = await tx.courseParticipant.create({
-    data: { courseId, userId, role: "LEARNER", mentorUserId, status: "ACTIVE" },
+    data: {
+      courseId,
+      userId,
+      role: "LEARNER",
+      mentorUserId,
+      status: "ACTIVE",
+      courseVersionId: course?.activePublishedVersionId ?? null,
+    },
   });
 
   // Private chat thread with the assigned mentor, when one had a seat.

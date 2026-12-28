@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import PlayArrow from "@mui/icons-material/PlayArrow";
-import { apiGet, apiPatch } from "@/lib/api";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import type { Application, DashboardData, MeetingRow, MentoringRow } from "@/lib/app-types";
 import type { CourseListItem } from "@/lib/types";
 import { APPLICATION_STATUS_META } from "@/lib/mentor";
@@ -15,8 +15,17 @@ import EmptyState from "@/components/ui/EmptyState";
 import ExploreCoursesEmptyState from "@/components/app/ExploreCoursesEmptyState";
 import { meetingLabel } from "@/components/landing/CourseCardLive";
 
+interface StudioAssignmentRow {
+  participantId: string;
+  mentorOfferStatus: "PENDING" | "ACCEPTED" | "DECLINED";
+  course: { id: string; slug: string; title: string; category: string; lifecycleStatus: string };
+  complianceSummary: { completionPct: number; missingCount: number; totalRequirements: number } | null;
+  pendingSubmissionsCount: number;
+}
+
 export default function MentorDashboardView() {
   const [courses, setCourses] = useState<MentoringRow[] | null>(null);
+  const [assignments, setAssignments] = useState<StudioAssignmentRow[]>([]);
   const [exploreCourses, setExploreCourses] = useState<CourseListItem[]>([]);
   const [apps, setApps] = useState<Application[] | null>(null);
   const [upcomingMeetings, setUpcomingMeetings] = useState<MeetingRow[]>([]);
@@ -30,13 +39,15 @@ export default function MentorDashboardView() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [mine, appData, dash, catalog] = await Promise.all([
+      const [mine, appData, dash, catalog, studioAssign] = await Promise.all([
         apiGet<MyCoursesPayload>("/courses/mine"),
         apiGet<{ applications: Application[] }>("/applications/mine"),
         apiGet<DashboardData>("/dashboard").catch(() => null),
         apiGet<{ items: CourseListItem[] }>("/courses", { limit: 3, sort: "newest" }).catch(() => null),
+        apiGet<{ assignments: StudioAssignmentRow[] }>("/mentor/assignments").catch(() => ({ assignments: [] })),
       ]);
       setCourses(mine.mentoring);
+      setAssignments(studioAssign.assignments);
       setExploreCourses(catalog?.items ?? []);
       setApps(appData.applications);
       const teachingIds = new Set(mine.mentoring.map((m) => m.courseId));
@@ -101,6 +112,54 @@ export default function MentorDashboardView() {
           Apply to mentor a course
         </Link>
       </header>
+
+      {/* Pending Blueprint Invitations */}
+      {assignments.filter((a) => a.mentorOfferStatus === "PENDING").length > 0 && (
+        <section className="rounded-xl border border-brand-300 bg-brand-50/40 p-5 space-y-3">
+          <h2 className="font-display text-base font-semibold text-ink-900">
+            New Blueprint Assignments Awaiting Acceptance
+          </h2>
+          <div className="space-y-2">
+            {assignments
+              .filter((a) => a.mentorOfferStatus === "PENDING")
+              .map((a) => (
+                <div key={a.participantId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-200 bg-white p-3">
+                  <div>
+                    <p className="font-semibold text-sm text-ink-900">{a.course.title}</p>
+                    <p className="text-xs text-slate-600">{a.course.category} · Blueprint published & ready to author</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={busyId === a.course.id}
+                      onClick={async () => {
+                        setBusyId(a.course.id);
+                        try {
+                          await apiPost(`/mentor/assignments/${a.course.id}/respond`, { action: "ACCEPT" });
+                          notifySuccess("Assignment accepted! Opening studio.");
+                          await load();
+                        } catch (err) {
+                          notifyError(err instanceof Error ? err.message : "Could not accept assignment.");
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                      className="rounded-lg bg-brand-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-800"
+                    >
+                      Accept assignment
+                    </button>
+                    <Link
+                      href={`/dashboard/mentor/courses/${a.course.slug}`}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-ink-700"
+                    >
+                      Inspect blueprint
+                    </Link>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
 
       {/* Next Scheduled Teaching Session + Link & Countdown */}
       {nextClass && (

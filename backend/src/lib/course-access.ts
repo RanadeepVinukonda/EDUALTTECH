@@ -6,8 +6,9 @@ export interface CourseAccess {
   isAdmin: boolean;
   isCreator: boolean;
   isMentor: boolean;
+  isPendingMentor: boolean;
   isLearner: boolean;
-  /** admin | course creator | active mentor - may author/manage teaching content */
+  /** admin | course creator | active accepted mentor - may author/manage teaching content */
   isStaff: boolean;
   /** any relationship at all - may read course-owned data */
   canRead: boolean;
@@ -27,19 +28,22 @@ export async function getCourseAccess(courseId: string, user: { id: string; role
   const isAdmin = user.role === "ADMIN";
   const isCreator = course.createdById === user.id;
   let isMentor = false;
+  let isPendingMentor = false;
   let isLearner = false;
 
   if (!isAdmin && !isCreator) {
     const p = await prisma.courseParticipant.findUnique({
       where: { courseId_userId: { courseId, userId: user.id } },
-      select: { role: true, status: true },
+      select: { role: true, status: true, mentorOfferStatus: true },
     });
-    isMentor = p?.role === "MENTOR" && p.status === "ACTIVE";
+    const offerOk = !p?.mentorOfferStatus || p.mentorOfferStatus === "ACCEPTED";
+    isPendingMentor = p?.role === "MENTOR" && p.status === "ACTIVE" && p.mentorOfferStatus === "PENDING";
+    isMentor = p?.role === "MENTOR" && p.status === "ACTIVE" && offerOk;
     isLearner = p?.role === "LEARNER" && p.status === "ACTIVE";
   }
 
   const isStaff = isAdmin || isCreator || isMentor;
-  return { isAdmin, isCreator, isMentor, isLearner, isStaff, canRead: isStaff || isLearner };
+  return { isAdmin, isCreator, isMentor, isPendingMentor, isLearner, isStaff, canRead: isStaff || isLearner };
 }
 
 /** Course creator or platform admin only - structure, pricing, publishing. */

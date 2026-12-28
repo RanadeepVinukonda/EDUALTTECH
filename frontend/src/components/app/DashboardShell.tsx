@@ -57,6 +57,7 @@ const ADMIN_GROUPS: NavGroup[] = [
     items: [
       { href: "/dashboard/admin/analytics", label: "Analytics" },
       { href: "/dashboard/admin/courses", label: "Courses" },
+      { href: "/dashboard/admin/reviews", label: "Reviews & Approvals" },
       { href: "/dashboard/admin/resources", label: "Resources" },
       { href: "/dashboard/admin/polls", label: "Course polling" },
     ],

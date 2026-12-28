@@ -18,7 +18,7 @@ const slugify = (s: string) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
 const PUBLIC_READ: CourseAccess = {
-  isAdmin: false, isCreator: false, isMentor: false, isLearner: false,
+  isAdmin: false, isCreator: false, isMentor: false, isPendingMentor: false, isLearner: false,
   isStaff: false, canRead: true,
 };
 

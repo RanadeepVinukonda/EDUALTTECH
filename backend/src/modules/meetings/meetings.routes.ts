@@ -21,9 +21,14 @@ const meetingBody = z.object({
   description: z.string().trim().max(4000).nullable().optional(),
   scheduledAt: z.coerce.date(),
   durationMin: z.number().int().min(15).max(480).default(60),
+  timezone: z.string().trim().max(80).default("Asia/Kolkata"),
+  provider: z.string().trim().max(60).default("External"),
+  instructions: z.string().trim().max(2000).nullable().optional(),
   meetingUrl: z.string().url().nullable().optional(),
   isLinkShared: z.boolean().optional(),
   sessionKind: z.enum(["COHORT_CLASS", "ONE_ON_ONE"]).default("COHORT_CLASS"),
+  meetingKind: z.enum(["LIVE_CLASS", "DOUBT_SESSION", "PROJECT_REVIEW", "WORKSHOP", "OFFICE_HOURS"]).default("LIVE_CLASS"),
+  courseVersionId: z.string().nullable().optional(),
   learnerUserId: z.string().nullable().optional(),
   chapterId: z.string().nullable().optional(),
   topicId: z.string().nullable().optional(),
@@ -35,9 +40,15 @@ const meetingPatchBody = z.object({
   description: z.string().trim().max(4000).nullable().optional(),
   scheduledAt: z.coerce.date().optional(),
   durationMin: z.number().int().min(15).max(480).optional(),
+  timezone: z.string().trim().max(80).optional(),
+  provider: z.string().trim().max(60).optional(),
+  instructions: z.string().trim().max(2000).nullable().optional(),
   meetingUrl: z.string().url().nullable().optional(),
   isLinkShared: z.boolean().optional(),
   sessionKind: z.enum(["COHORT_CLASS", "ONE_ON_ONE"]).optional(),
+  meetingKind: z.enum(["LIVE_CLASS", "DOUBT_SESSION", "PROJECT_REVIEW", "WORKSHOP", "OFFICE_HOURS"]).optional(),
+  status: z.enum(["SCHEDULED", "RESCHEDULED", "CANCELLED", "COMPLETED"]).optional(),
+  cancelReason: z.string().trim().max(500).nullable().optional(),
   learnerUserId: z.string().nullable().optional(),
   chapterId: z.string().nullable().optional(),
   topicId: z.string().nullable().optional(),
@@ -271,13 +282,41 @@ router.patch("/meetings/:id", requireAuth, validate({ body: meetingPatchBody }),
   const meeting = await meetingCourse(req.params.id);
   const access = await getCourseAccess(meeting.courseId, req.user!);
   if (!access.isStaff) throw ApiError.forbidden("Mentor or course-owner access required");
-  const patch = body<Partial<z.infer<typeof meetingBody>>>(req);
+  const patch = body<Partial<z.infer<typeof meetingPatchBody>>>(req);
   await assertMeetingLinks(meeting.courseId, {
     chapterId: patch.chapterId !== undefined ? patch.chapterId : meeting.chapterId,
     topicId: patch.topicId !== undefined ? patch.topicId : meeting.topicId,
     lessonId: patch.lessonId !== undefined ? patch.lessonId : meeting.lessonId,
   });
-  const updated = await prisma.liveMeeting.update({ where: { id: meeting.id }, data: patch as never });
+  const nextStatus = patch.status ?? (patch.scheduledAt ? "RESCHEDULED" : undefined);
+  const updated = await prisma.liveMeeting.update({
+    where: { id: meeting.id },
+    data: { ...patch, ...(nextStatus ? { status: nextStatus } : {}) } as never,
+  });
+
+  if (patch.scheduledAt || patch.status === "CANCELLED") {
+    const [learners, course] = await Promise.all([
+      prisma.courseParticipant.findMany({
+        where: { courseId: meeting.courseId, role: "LEARNER", status: "ACTIVE" },
+        select: { userId: true, user: { select: { email: true, firstName: true } } },
+      }),
+      prisma.course.findUnique({ where: { id: meeting.courseId }, select: { slug: true, title: true } }),
+    ]);
+    if (learners.length > 0) {
+      await dispatchNotificationEvent({
+        eventType: "class.updated",
+        recipients: learners.map((l) => ({ userId: l.userId, email: l.user.email, firstName: l.user.firstName })),
+        senderId: req.user!.id,
+        courseId: meeting.courseId,
+        title: patch.status === "CANCELLED" ? `Session cancelled: ${updated.title}` : `Session rescheduled: ${updated.title}`,
+        body: patch.status === "CANCELLED"
+          ? `${updated.title} was cancelled.${patch.cancelReason ? ` Reason: ${patch.cancelReason}` : ""}`
+          : `${updated.title} is now scheduled for ${formatDateTime(updated.scheduledAt)}.`,
+        actionUrl: course ? `/dashboard/courses/${course.slug}/meetings` : undefined,
+        idempotencyScope: `meeting-patch:${updated.id}:${Date.now()}`,
+      }).catch(() => undefined);
+    }
+  }
   res.json({ success: true, data: { meeting: updated } });
 });
 

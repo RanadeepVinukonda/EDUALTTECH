@@ -12,11 +12,13 @@ import Spinner from "@/components/ui/Spinner";
 import ErrorState from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
 import LessonWorkbench from "./LessonWorkbench";
+import MentorCourseStudio from "./MentorCourseStudio";
 import CourseAnalyticsView from "./CourseAnalytics";
 import ChatView from "./ChatView";
 import Button, { buttonClass } from "@/components/ui/Button";
 
 export default function TeachingWorkspace({ slug }: { slug: string }) {
+  const [studioMode, setStudioMode] = useState<"studio" | "classic">("studio");
   const { detail, roadmap, loading, error, reload } = useCourseRoadmap(slug);
   const [roster, setRoster] = useState<ChatPeer[] | null>(null);
   const [announcements, setAnnouncements] = useState<CourseAnnouncementRow[]>([]);
@@ -110,9 +112,27 @@ export default function TeachingWorkspace({ slug }: { slug: string }) {
           <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-ink-900">{course.title}</h1>
           <p className="mt-1 text-sm text-slate-600">{course.category}</p>
         </div>
-        <span className="inline-flex w-fit items-center rounded bg-paper-2 px-2.5 py-1 text-xs font-semibold capitalize text-ink-700">
-          {course.status.toLowerCase()}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setStudioMode("studio")}
+              className={`rounded-md px-2.5 py-1 font-semibold transition ${studioMode === "studio" ? "bg-brand-600 text-white" : "text-slate-600"}`}
+            >
+              Course Studio
+            </button>
+            <button
+              type="button"
+              onClick={() => setStudioMode("classic")}
+              className={`rounded-md px-2.5 py-1 font-semibold transition ${studioMode === "classic" ? "bg-brand-600 text-white" : "text-slate-600"}`}
+            >
+              Quick Workbench
+            </button>
+          </div>
+          <span className="inline-flex w-fit items-center rounded bg-paper-2 px-2.5 py-1 text-xs font-semibold capitalize text-ink-700">
+            {course.status.toLowerCase()}
+          </span>
+        </div>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -177,7 +197,11 @@ export default function TeachingWorkspace({ slug }: { slug: string }) {
             </div>
           </details>
 
-          {roadmap ? (
+          {studioMode === "studio" ? (
+            <section aria-label="Course creation studio" className="min-w-0">
+              <MentorCourseStudio courseId={course.id} />
+            </section>
+          ) : roadmap ? (
             <section aria-label="Teaching tasks" className="min-w-0 rounded-lg border border-slate-200 bg-paper">
               <div className="border-b border-slate-200 px-4 py-3 sm:px-5">
                 <h2 className="mt-0.5 font-display text-lg font-semibold text-ink-900">Lessons and roadmap</h2>

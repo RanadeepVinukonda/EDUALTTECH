@@ -131,7 +131,12 @@ router.get("/conversations/:id/messages", requireAuth, validate({ query: z.objec
     orderBy: { createdAt: "desc" },
     take: limit + 1,
     ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    include: { sender: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } } },
+    include: {
+      sender: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
+      lesson: { select: { id: true, title: true } },
+      assignment: { select: { id: true, title: true } },
+      project: { select: { id: true, title: true } },
+    },
   });
   const hasMore = messages.length > limit;
   const page = hasMore ? messages.slice(0, limit) : messages;
@@ -148,15 +153,52 @@ router.get("/conversations/:id/messages", requireAuth, validate({ query: z.objec
 router.post(
   "/conversations/:id/messages",
   requireAuth,
-  validate({ body: z.object({ body: z.string().trim().min(1).max(4000) }) }),
+  validate({
+    body: z.object({
+      body: z.string().trim().min(1).max(4000),
+      lessonId: z.string().min(1).nullable().optional(),
+      assignmentId: z.string().min(1).nullable().optional(),
+      projectId: z.string().min(1).nullable().optional(),
+      attachmentPath: z.string().max(400).nullable().optional(),
+      attachmentName: z.string().max(200).nullable().optional(),
+    }),
+  }),
   async (req, res) => {
     const conversation = await memberConversation(req.params.id, req.user!);
-    const { body: text } = body<{ body: string }>(req);
+    const { body: text, lessonId, assignmentId, projectId, attachmentPath, attachmentName } = body<{
+      body: string;
+      lessonId?: string | null;
+      assignmentId?: string | null;
+      projectId?: string | null;
+      attachmentPath?: string | null;
+      attachmentName?: string | null;
+    }>(req);
 
     const message = await prisma.conversationMessage.create({
-      data: { conversationId: conversation.id, senderId: req.user!.id, body: text },
-      include: { sender: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } } },
+      data: {
+        conversationId: conversation.id,
+        senderId: req.user!.id,
+        body: text,
+        lessonId: lessonId ?? null,
+        assignmentId: assignmentId ?? null,
+        projectId: projectId ?? null,
+        attachmentPath: attachmentPath ?? null,
+        attachmentName: attachmentName ?? null,
+      },
+      include: {
+        sender: { select: { id: true, firstName: true, lastName: true, avatarUrl: true } },
+        lesson: { select: { id: true, title: true } },
+        assignment: { select: { id: true, title: true } },
+        project: { select: { id: true, title: true } },
+      },
     });
+
+    if (conversation.learnerUserId === req.user!.id && (lessonId || assignmentId || projectId || conversation.doubtStatus === "RESOLVED")) {
+      await prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { doubtStatus: "OPEN" },
+      });
+    }
 
     const counterpartId = conversation.learnerUserId === req.user!.id ? conversation.mentorUserId : conversation.learnerUserId;
     await dispatchNotificationEvent({
@@ -171,6 +213,21 @@ router.post(
     });
 
     res.status(201).json({ success: true, data: { message } });
+  },
+);
+
+router.patch(
+  "/conversations/:id/doubt-status",
+  requireAuth,
+  validate({ body: z.object({ doubtStatus: z.enum(["OPEN", "RESOLVED"]) }) }),
+  async (req, res) => {
+    const conversation = await memberConversation(req.params.id, req.user!);
+    const { doubtStatus } = body<{ doubtStatus: "OPEN" | "RESOLVED" }>(req);
+    const updated = await prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { doubtStatus },
+    });
+    res.json({ success: true, data: { conversation: updated } });
   },
 );
 

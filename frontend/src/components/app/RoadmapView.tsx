@@ -70,7 +70,7 @@ export default function RoadmapView({ slug }: { slug: string }) {
   }
 
   const courseSlug = detail.course.slug;
-  const lessonHref = (lessonId: string) => `/dashboard/courses/${courseSlug}/lessons/${lessonId}`;
+  const lessonHref = (lessonId: string) => `/learn/${courseSlug}?lesson=${lessonId}`;
   const isLearner = detail.myParticipation?.role === "LEARNER";
   const assignedMentor = detail.myParticipation?.mentorUserId
     ? detail.course.mentors.find((m) => m.user.id === detail.myParticipation?.mentorUserId)?.user ?? null
@@ -109,6 +109,15 @@ export default function RoadmapView({ slug }: { slug: string }) {
                 Message mentor
               </Link>
             )}
+          </div>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Link
+              href={nextLesson ? `/learn/${courseSlug}?lesson=${nextLesson.id}` : `/learn/${courseSlug}`}
+              className={buttonClass("primary", "md", "gap-2")}
+            >
+              {doneCount > 0 ? "Continue Learning in Player" : "Start Learning in Player"}
+              <ArrowForward fontSize="small" aria-hidden />
+            </Link>
           </div>
         </div>
       </section>
@@ -216,7 +225,7 @@ export default function RoadmapView({ slug }: { slug: string }) {
                               </div>
                               <span className="hidden w-8 shrink-0 font-mono text-[11px] text-muted sm:inline">{num}</span>
                               <span className="hidden shrink-0 text-[11px] text-muted sm:inline">{typeLabel}</span>
-                              <ArrowForward fontSize="inherit" aria-hidden className="shrink-0 text-accent" />
+                              {playable && <ArrowForward fontSize="inherit" aria-hidden className="shrink-0 text-accent" />}
                             </>
                           );
                           return (

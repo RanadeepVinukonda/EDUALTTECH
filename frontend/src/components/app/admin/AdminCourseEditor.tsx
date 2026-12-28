@@ -24,17 +24,21 @@ import { AdminHeader, Panel, Skeleton, StatusPill, statusTone, useAsync } from "
 import { MediaPicker, MediaReference } from "./cms-ui";
 import AdminRoadmapBuilder from "./AdminRoadmapBuilder";
 import AdminParticipants from "./AdminParticipants";
+import AdminBlueprintStudio from "./AdminBlueprintStudio";
+import AdminCourseReviewWorkbench from "./AdminCourseReviewWorkbench";
 import AdminNewCourseWizard, { CATEGORY_OPTIONS } from "./AdminNewCourseWizard";
 
 const MAX_PAISE = 10_000_000;
 
 const FEATURE_HINTS = ["e.g. 8 chapters", "e.g. 42 lessons", "e.g. Beginner friendly", "e.g. Certificate included"];
 
-type CourseWorkspaceTab = "details" | "roadmap" | "participants";
+type CourseWorkspaceTab = "details" | "blueprint" | "review" | "roadmap" | "participants";
 
 const WORKSPACE_TABS: { key: CourseWorkspaceTab; label: string }[] = [
   { key: "details", label: "Details" },
-  { key: "roadmap", label: "Curriculum" },
+  { key: "blueprint", label: "Blueprint Studio" },
+  { key: "review", label: "Review & Publish" },
+  { key: "roadmap", label: "Legacy Curriculum" },
   { key: "participants", label: "Participants" },
 ];
 
@@ -71,7 +75,9 @@ function editorError(err: unknown, fallback: string): string {
 }
 
 function toWorkspaceTab(value: string | undefined): CourseWorkspaceTab {
-  return value === "roadmap" || value === "participants" ? value : "details";
+  return value === "roadmap" || value === "participants" || value === "blueprint" || value === "review"
+    ? value
+    : "details";
 }
 
 export default function AdminCourseEditor({ courseId, tab }: { courseId: string | null; tab?: string }) {
@@ -150,6 +156,8 @@ function EditWorkspace({ id, initialTab }: { id: string; initialTab: CourseWorks
       <CourseTabs active={tab} onChange={switchTab} />
 
       {tab === "details" && <CourseForm initial={initial} mode="edit" onSaved={reload} />}
+      {tab === "blueprint" && <AdminBlueprintStudio courseId={id} />}
+      {tab === "review" && <AdminCourseReviewWorkbench courseId={id} />}
       {tab === "roadmap" && <AdminRoadmapBuilder courseId={id} courseTitle={c.title} embedded />}
       {tab === "participants" && <AdminParticipants courseId={id} embedded />}
     </div>
