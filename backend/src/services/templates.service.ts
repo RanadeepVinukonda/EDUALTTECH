@@ -69,6 +69,95 @@ export interface BuiltInTemplateDefinition {
 
 export const BUILT_IN_TEMPLATES: BuiltInTemplateDefinition[] = [
   {
+    slug: "one-week-sprint",
+    name: "One-Week Skill Sprint",
+    durationWeeks: 1,
+    description: "Focused 1-week crash course combining structured readings, core videos, live Q&A, and a capstone mini-project.",
+    structureJson: {
+      defaultCompletionRules: { ...DEFAULT_COMPLETION_RULES },
+      weeks: [
+        {
+          weekNumber: 1,
+          title: "Week 1: Core Mastery & Capstone Sprint",
+          summary: "Orientation, core concepts (reading + video), practical exercise, and evaluated mini-capstone.",
+          expectedHours: 6,
+          modules: [
+            {
+              title: "Module 1: Orientation & Core Principles",
+              description: "Rapid kickoff with foundational reading and instructor demo video.",
+              units: [
+                {
+                  title: "Course Orientation & Setup",
+                  description: "Goals, workspace setup, tools, and completion expectations.",
+                  learningObjective: "Prepare tools and understand completion criteria.",
+                  requiredContentTypes: ["INTRODUCTION"],
+                  expectedMinutes: 15,
+                  isMandatory: true,
+                },
+                {
+                  title: "Core Theory & Walkthrough",
+                  description: "Structured reading guide paired with recorded explanation.",
+                  learningObjective: "Apply primary mental models cleanly.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 75,
+                  isMandatory: true,
+                },
+                {
+                  title: "Live Sprint Q&A",
+                  description: "Interactive doubt-clearing and workflow check.",
+                  learningObjective: "Unblock early setup and conceptual questions.",
+                  requiredContentTypes: ["LIVE_SESSION"],
+                  expectedMinutes: 45,
+                  isMandatory: false,
+                },
+              ],
+            },
+            {
+              title: "Module 2: Practical Build & Capstone",
+              description: "Apply week 1 concepts in an evaluated project.",
+              units: [
+                {
+                  title: "Guided Practice Exercise",
+                  description: "Focused hands-on assignment before the final sprint.",
+                  learningObjective: "Validate hands-on technique.",
+                  requiredContentTypes: ["ASSIGNMENT"],
+                  expectedMinutes: 60,
+                  isMandatory: true,
+                },
+                {
+                  title: "1-Week Sprint Capstone Project",
+                  description: "Compact real-world project demonstrating core competency.",
+                  learningObjective: "Deliver and document a working applied artifact.",
+                  requiredContentTypes: ["PROJECT"],
+                  expectedMinutes: 165,
+                  isMandatory: true,
+                  projectSpec: {
+                    problemDomain: "Sprint Applied Practice",
+                    objective: "Deliver a focused end-to-end work sample applying Week 1 methods.",
+                    expectedSkills: ["Core execution", "Self-verification", "Concise documentation"],
+                    complexity: "FOUNDATIONAL",
+                    estimatedHours: 3,
+                    deliverables: ["Completed sprint artifact", "Short summary notes"],
+                    submissionRequirements: ["Deliverable link or upload", "Brief reflection"],
+                    milestonesOutline: [
+                      { title: "Proposal & Draft", deliverables: ["Scope summary"] },
+                      { title: "Final Sprint Delivery", deliverables: ["Completed artifact"] },
+                    ],
+                    evaluationDimensions: [
+                      { name: "Correctness & Utility", weightPct: 60, description: "Meets core brief requirements" },
+                      { name: "Clarity & Finish", weightPct: 40, description: "Organized and clearly explained" },
+                    ],
+                    minAcceptanceConditions: "Weighted rubric score >= 60%.",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     slug: "two-week-intensive",
     name: "Two-Week Intensive Program",
     durationWeeks: 2,
@@ -185,6 +274,134 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplateDefinition[] = [
                       { name: "Independent Problem Solving", weightPct: 20, description: "Handles edge cases cleanly" },
                     ],
                     minAcceptanceConditions: "Weighted rubric score >= 60% with all mandatory deliverables attached.",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    slug: "three-week-applied",
+    name: "Three-Week Applied Program",
+    durationWeeks: 3,
+    description: "Balanced 3-week track moving from foundations to intermediate practice, live review, and a capstone.",
+    structureJson: {
+      defaultCompletionRules: { ...DEFAULT_COMPLETION_RULES },
+      weeks: [
+        {
+          weekNumber: 1,
+          title: "Week 1: Foundations & Setup",
+          summary: "Orientation, core readings, walkthrough videos, and initial live kickoff.",
+          expectedHours: 6,
+          modules: [
+            {
+              title: "Orientation & Fundamentals",
+              description: "Establish core concepts and tooling.",
+              units: [
+                {
+                  title: "Orientation & Study Plan",
+                  description: "Welcome guide, prerequisites, and tools.",
+                  learningObjective: "Prepare tools and commit to the 3-week cadence.",
+                  requiredContentTypes: ["INTRODUCTION"],
+                  expectedMinutes: 20,
+                  isMandatory: true,
+                },
+                {
+                  title: "Foundational Concepts & Demo",
+                  description: "Primary reading guide + recorded walkthrough.",
+                  learningObjective: "Demonstrate understanding of core principles.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Kickoff Live Session",
+                  description: "Cohort orientation and concept Q&A.",
+                  learningObjective: "Align expectations with your mentor.",
+                  requiredContentTypes: ["LIVE_SESSION"],
+                  expectedMinutes: 60,
+                  isMandatory: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 2,
+          title: "Week 2: Intermediate Practice & Graded Exercise",
+          summary: "Deepen practical execution with structured reading, video demos, and a graded assignment.",
+          expectedHours: 7,
+          modules: [
+            {
+              title: "Intermediate Implementation",
+              description: "Bridge theory and applied problem solving.",
+              units: [
+                {
+                  title: "Intermediate Patterns & Applied Examples",
+                  description: "Structured guide paired with instructor walkthrough video.",
+                  learningObjective: "Execute intermediate workflows independently.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Week 2 Practical Assignment",
+                  description: "Graded applied assignment with rubric feedback.",
+                  learningObjective: "Solve a structured practical problem.",
+                  requiredContentTypes: ["ASSIGNMENT"],
+                  expectedMinutes: 120,
+                  isMandatory: true,
+                },
+                {
+                  title: "Doubt-Clearing Office Hours",
+                  description: "Live troubleshooting ahead of capstone.",
+                  learningObjective: "Resolve implementation gaps.",
+                  requiredContentTypes: ["DOUBT_SESSION"],
+                  expectedMinutes: 45,
+                  isMandatory: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 3,
+          title: "Week 3: Capstone Project & Evaluation",
+          summary: "Real-world milestone project delivered and graded against weighted criteria.",
+          expectedHours: 9,
+          modules: [
+            {
+              title: "Capstone Execution & Review",
+              description: "Build, refine, and present final deliverable.",
+              units: [
+                {
+                  title: "3-Week Capstone Project",
+                  description: "Milestone-driven applied project evaluated by your mentor.",
+                  learningObjective: "Deliver a portfolio-ready solution from brief to presentation.",
+                  requiredContentTypes: ["PROJECT"],
+                  expectedMinutes: 300,
+                  isMandatory: true,
+                  projectSpec: {
+                    problemDomain: "Applied Domain Project",
+                    objective: "Solve a multi-step realistic brief combining Weeks 1-2 concepts.",
+                    expectedSkills: ["Problem scoping", "Execution", "Verification"],
+                    complexity: "INTERMEDIATE",
+                    estimatedHours: 5,
+                    deliverables: ["Project plan", "Primary deliverable", "Walkthrough notes"],
+                    submissionRequirements: ["Deliverable link or file", "Documentation"],
+                    milestonesOutline: [
+                      { title: "Milestone 1: Plan & Architecture", deliverables: ["Brief & plan"] },
+                      { title: "Milestone 2: Final Deliverable", deliverables: ["Complete artifact + notes"] },
+                    ],
+                    evaluationDimensions: [
+                      { name: "Technical / Domain Quality", weightPct: 50, description: "Accuracy and craft" },
+                      { name: "Completeness & Execution", weightPct: 30, description: "Meets all deliverables" },
+                      { name: "Clarity & Reflection", weightPct: 20, description: "Clear explanation" },
+                    ],
+                    minAcceptanceConditions: "All milestones accepted and weighted score >= 60%.",
                   },
                 },
               ],
@@ -353,6 +570,179 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplateDefinition[] = [
                   requiredContentTypes: ["LIVE_SESSION"],
                   expectedMinutes: 60,
                   isMandatory: false,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    slug: "five-week-mastery",
+    name: "Five-Week Applied Mastery Program",
+    durationWeeks: 5,
+    description: "Extended 5-week pathway covering foundations, intermediate builds, advanced patterns, industry clinic, and capstone.",
+    structureJson: {
+      defaultCompletionRules: { ...DEFAULT_COMPLETION_RULES },
+      weeks: [
+        {
+          weekNumber: 1,
+          title: "Week 1: Foundations & Orientation",
+          summary: "Orientation, tools setup, and core mental models.",
+          expectedHours: 6,
+          modules: [
+            {
+              title: "Orientation & Basics",
+              description: "Welcome and core terminology.",
+              units: [
+                {
+                  title: "Course Welcome & Setup",
+                  description: "Expectations, tools, and study rhythm.",
+                  learningObjective: "Prepare your learning workspace.",
+                  requiredContentTypes: ["INTRODUCTION"],
+                  expectedMinutes: 20,
+                  isMandatory: true,
+                },
+                {
+                  title: "Foundations Reading & Video",
+                  description: "Core principles and instructor explanation.",
+                  learningObjective: "Understand core domain concepts.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 2,
+          title: "Week 2: Core Workflows & Practice",
+          summary: "Core techniques and first practical assignment.",
+          expectedHours: 7,
+          modules: [
+            {
+              title: "Core Execution",
+              description: "Hands-on guided practice.",
+              units: [
+                {
+                  title: "Core Techniques Walkthrough",
+                  description: "Structured reading + recorded demonstration.",
+                  learningObjective: "Perform primary workflows cleanly.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Week 2 Graded Assignment",
+                  description: "Practical task with mentor rubric review.",
+                  learningObjective: "Deliver working Week 2 solution.",
+                  requiredContentTypes: ["ASSIGNMENT"],
+                  expectedMinutes: 120,
+                  isMandatory: true,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 3,
+          title: "Week 3: Intermediate Systems & Doubt Clinic",
+          summary: "Intermediate patterns and live feedback.",
+          expectedHours: 7,
+          modules: [
+            {
+              title: "Intermediate Craft",
+              description: "Combine core concepts into robust builds.",
+              units: [
+                {
+                  title: "Intermediate Design & Patterns",
+                  description: "Deep-dive guide and recorded demo.",
+                  learningObjective: "Handle real constraints and edge cases.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Live Doubt & Review Clinic",
+                  description: "Interactive mentor Q&A.",
+                  learningObjective: "Resolve blockers before Week 4.",
+                  requiredContentTypes: ["DOUBT_SESSION"],
+                  expectedMinutes: 60,
+                  isMandatory: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 4,
+          title: "Week 4: Advanced Topics & Applied Build",
+          summary: "Advanced techniques and major graded exercise.",
+          expectedHours: 8,
+          modules: [
+            {
+              title: "Advanced Execution",
+              description: "Production quality standards.",
+              units: [
+                {
+                  title: "Advanced Standards & Optimization",
+                  description: "Reading specification + instructor deep dive.",
+                  learningObjective: "Apply advanced evaluation standards.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Week 4 Advanced Assignment",
+                  description: "Pre-capstone graded assessment.",
+                  learningObjective: "Build an advanced verified component.",
+                  requiredContentTypes: ["ASSIGNMENT"],
+                  expectedMinutes: 120,
+                  isMandatory: true,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 5,
+          title: "Week 5: Final Capstone Project & Defense",
+          summary: "Progressive capstone milestones and final evaluation.",
+          expectedHours: 10,
+          modules: [
+            {
+              title: "Capstone Delivery",
+              description: "Milestone-tracked final project.",
+              units: [
+                {
+                  title: "5-Week Capstone Project",
+                  description: "End-to-end applied capstone with progressive milestones.",
+                  learningObjective: "Design, build, test, and defend a real-world solution.",
+                  requiredContentTypes: ["PROJECT"],
+                  expectedMinutes: 360,
+                  isMandatory: true,
+                  projectSpec: {
+                    problemDomain: "Industry Capstone",
+                    objective: "Execute a complete multi-milestone deliverable meeting industry criteria.",
+                    expectedSkills: ["Research", "Implementation", "Quality verification", "Presentation"],
+                    complexity: "CAPSTONE",
+                    estimatedHours: 6,
+                    deliverables: ["Scope doc", "Implementation", "Verification & presentation"],
+                    submissionRequirements: ["Milestone deliverables", "Final artifact + link"],
+                    milestonesOutline: [
+                      { title: "Milestone 1: Problem & Plan", deliverables: ["Brief & design notes"] },
+                      { title: "Milestone 2: Core Build", deliverables: ["Working prototype"] },
+                      { title: "Milestone 3: Final Polish & Presentation", deliverables: ["Verified deliverable"] },
+                    ],
+                    evaluationDimensions: [
+                      { name: "Requirement Coverage", weightPct: 40, description: "Addresses full problem statement" },
+                      { name: "Execution Quality", weightPct: 35, description: "Craft and technical rigor" },
+                      { name: "Documentation & Presentation", weightPct: 25, description: "Clear walkthrough" },
+                    ],
+                    minAcceptanceConditions: "All milestones accepted and weighted score >= 60%.",
+                  },
                 },
               ],
             },

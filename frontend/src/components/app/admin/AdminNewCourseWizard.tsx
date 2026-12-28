@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { CourseTemplateRow } from "@/lib/ecosystem-types";
 import School from "@mui/icons-material/School";
 import PlayCircle from "@mui/icons-material/PlayCircle";
 import MenuBook from "@mui/icons-material/MenuBook";
@@ -18,7 +19,7 @@ import CurrencyRupee from "@mui/icons-material/CurrencyRupee";
 import Image from "@mui/icons-material/Image";
 import Category from "@mui/icons-material/Category";
 import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
-import { apiPost, ApiError } from "@/lib/api";
+import { apiGet, apiPost, ApiError } from "@/lib/api";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -111,8 +112,48 @@ export default function AdminNewCourseWizard() {
   const [priceRupees, setPriceRupees] = useState("");
   const [hasCertificate, setHasCertificate] = useState(true);
 
-  // Course Skeleton Weeks - starts empty so admin structures syllabus manually from scratch
+  // Course Skeleton Weeks - starts empty so admin structures syllabus manually or from 1–6 week templates
   const [modules, setModules] = useState<CourseWeekModule[]>([]);
+  const [templates, setTemplates] = useState<CourseTemplateRow[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiGet<{ templates: CourseTemplateRow[] }>("/admin/course-templates")
+      .then((res) => setTemplates(res.templates ?? []))
+      .catch(() => undefined);
+  }, []);
+
+  function applyCourseTemplate(tpl: CourseTemplateRow) {
+    const mapped: CourseWeekModule[] = (tpl.structureJson?.weeks ?? []).map((w, wi) => ({
+      id: `tpl-${tpl.id}-w-${wi + 1}-${Date.now()}`,
+      title: w.title,
+      summary: w.summary ?? "",
+      items: (w.modules ?? []).flatMap((m) =>
+        (m.units ?? []).map((u, ui) => {
+          const types = u.requiredContentTypes ?? [];
+          const mappedType: CourseMilestoneItem["type"] = types.includes("PROJECT")
+            ? "ASSIGNMENT"
+            : types.includes("ASSIGNMENT") || types.includes("PRACTICAL_EXERCISE")
+              ? "ASSIGNMENT"
+              : types.includes("LIVE_SESSION") || types.includes("DOUBT_SESSION")
+                ? "LIVE"
+                : types.includes("VIDEO") && !types.includes("READING")
+                  ? "VIDEO"
+                  : "READING";
+          return {
+            id: `tpl-${tpl.id}-u-${wi + 1}-${ui + 1}-${Math.random().toString(36).slice(2, 6)}`,
+            title: u.title,
+            type: mappedType,
+            duration: u.expectedMinutes ? `${u.expectedMinutes} min` : "30 min",
+            mentorNotes: u.learningObjective || u.description || `Author ${types.join(" + ").toLowerCase()} material`,
+          };
+        }),
+      ),
+    }));
+    setModules(mapped);
+    setSelectedTemplateId(tpl.id);
+    notifySuccess(`Applied "${tpl.name}" (${tpl.durationWeeks} ${tpl.durationWeeks === 1 ? "week" : "weeks"})`);
+  }
 
   // Resource Sections & Sub-lessons - starts clean without mock articles
   const [sections, setSections] = useState<TutorialSection[]>([
@@ -365,13 +406,19 @@ export default function AdminNewCourseWizard() {
 
       const res = await apiPost<{ course: { id: string; slug: string } }>("/courses", payload);
 
+      if (kind === "PAID_COURSE" && selectedTemplateId) {
+        await apiPost(`/admin/courses/${res.course.id}/blueprint/apply-template`, {
+          templateId: selectedTemplateId,
+        }).catch(() => undefined);
+      }
+
       notifySuccess(
         status === "PUBLISHED"
           ? `${kind === "RESOURCE" ? "Tutorial resource" : "Paid course"} published successfully!`
           : `${kind === "RESOURCE" ? "Tutorial resource" : "Paid course"} saved as draft.`,
       );
 
-      router.push(`/dashboard/admin/courses/${res.course.id}`);
+      router.push(`/dashboard/admin/courses/${res.course.id}${kind === "PAID_COURSE" ? "?tab=blueprint" : ""}`);
     } catch (err) {
       if (err instanceof ApiError) setError(err.message);
       else setError("Could not create the course. Please try again.");
@@ -1248,6 +1295,51 @@ export default function AdminNewCourseWizard() {
               </p>
             </div>
           </div>
+
+          {/* Quick-Start Course Templates (1 to 6 Weeks + Capstone) */}
+          {templates.length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-ink-900">Starter Course Templates (1 to 6 Weeks)</h3>
+                  <p className="text-xs text-slate-500">
+                    Load a structured syllabus (Readings, Videos, Live Sessions, Assignments &amp; Final Capstone), then customize anything below.
+                  </p>
+                </div>
+                {selectedTemplateId && (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                    Template linked to Blueprint
+                  </span>
+                )}
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {templates.map((tpl) => {
+                  const active = selectedTemplateId === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => applyCourseTemplate(tpl)}
+                      className={cn(
+                        "flex flex-col justify-between rounded-xl border p-3 text-left transition",
+                        active
+                          ? "border-brand-600 bg-brand-50/60 ring-1 ring-brand-600"
+                          : "border-slate-200 bg-slate-50/60 hover:border-brand-400 hover:bg-white",
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-ink-900">{tpl.name}</span>
+                        <span className="shrink-0 rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200">
+                          {tpl.durationWeeks}w
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{tpl.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* List of Weeks / Modules */}
           <div className="space-y-6">
