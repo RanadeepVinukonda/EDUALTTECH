@@ -26,6 +26,13 @@ import RestoreIcon from "@mui/icons-material/Restore";
 import CompareArrows from "@mui/icons-material/CompareArrows";
 import PersonAddAlt1 from "@mui/icons-material/PersonAddAlt1";
 import WarningAmber from "@mui/icons-material/WarningAmber";
+import {
+  BUILTIN_TEMPLATE_PRESETS,
+  FEATURED_DURATION_WEEKS,
+  mergeCourseTemplates,
+  templateToWizardModules,
+  wizardModulesToBlueprintWeeks,
+} from "@/lib/course-templates";
 
 const CONTENT_TYPES: { key: UnitContentType; label: string }[] = [
   { key: "INTRODUCTION", label: "Introduction" },
@@ -90,7 +97,8 @@ interface BlueprintResponse {
 
 export default function AdminBlueprintStudio({ courseId }: { courseId: string }) {
   const [data, setData] = useState<BlueprintResponse | null>(null);
-  const [templates, setTemplates] = useState<CourseTemplateRow[]>([]);
+  const [templates, setTemplates] = useState<CourseTemplateRow[]>(BUILTIN_TEMPLATE_PRESETS);
+  const [durationFilter, setDurationFilter] = useState<number | "ALL">("ALL");
   const [users, setUsers] = useState<Array<{ id: string; firstName: string; lastName: string; email: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +136,7 @@ export default function AdminBlueprintStudio({ courseId }: { courseId: string })
         apiGet<{ users: Array<{ id: string; firstName: string; lastName: string; email: string }> }>("/admin/users?limit=100"),
       ]);
       setData(bpRes);
-      setTemplates(tplRes.templates);
+      setTemplates(mergeCourseTemplates(tplRes.templates ?? []));
       setUsers(userRes.users);
 
       const active = bpRes.blueprint?.versions[0];
@@ -237,11 +245,16 @@ export default function AdminBlueprintStudio({ courseId }: { courseId: string })
     }
   }
 
-  async function applyTemplate(templateId: string) {
+  async function applyTemplate(tpl: CourseTemplateRow) {
+    if (tpl.id.startsWith("preset-")) {
+      setWeeks(wizardModulesToBlueprintWeeks(templateToWizardModules(tpl), splitComma(skillsText)));
+      notifySuccess(`Loaded "${tpl.name}" (${tpl.durationWeeks}w) into draft — click Save draft to persist.`);
+      return;
+    }
     setSaving(true);
     try {
-      await apiPost(`/admin/courses/${courseId}/blueprint/apply-template`, { templateId });
-      notifySuccess("Template applied to blueprint draft.");
+      await apiPost(`/admin/courses/${courseId}/blueprint/apply-template`, { templateId: tpl.id });
+      notifySuccess(`Applied "${tpl.name}" (${tpl.durationWeeks}w) to blueprint draft.`);
       await loadAll();
     } catch (e) {
       notifyError(describeError(e, "Could not apply template."));
@@ -364,7 +377,9 @@ export default function AdminBlueprintStudio({ courseId }: { courseId: string })
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-sm font-semibold text-ink-900">1. Duration & Curriculum Templates</h3>
-            <p className="text-xs text-slate-500">Start from a 2-week, 4-week, 6-week, or custom template. All nodes remain fully editable.</p>
+            <p className="text-xs text-slate-500">
+              Start from a 2-week, 4-week, 6-week, 8-week, or custom template. All nodes remain fully editable.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -379,20 +394,52 @@ export default function AdminBlueprintStudio({ courseId }: { courseId: string })
             </Button>
           </div>
         </div>
+
+        {/* Duration Filter Bar */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setDurationFilter("ALL")}
+            className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+              durationFilter === "ALL"
+                ? "border-brand-600 bg-brand-600 text-white"
+                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-400"
+            }`}
+          >
+            All ({templates.length})
+          </button>
+          {FEATURED_DURATION_WEEKS.map((w) => (
+            <button
+              key={w}
+              type="button"
+              onClick={() => setDurationFilter(w)}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                durationFilter === w
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-brand-400"
+              }`}
+            >
+              {w} Weeks
+            </button>
+          ))}
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {templates.map((tpl) => (
+          {templates
+            .filter((tpl) => durationFilter === "ALL" || tpl.durationWeeks === durationFilter)
+            .map((tpl) => (
             <div key={tpl.id} className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3">
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-sm text-ink-900">{tpl.name}</span>
                   <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200">
-                    {tpl.durationWeeks} weeks
+                    {tpl.durationWeeks} {tpl.durationWeeks === 1 ? "week" : "weeks"}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-600">{tpl.description}</p>
               </div>
               <div className="mt-3 flex items-center justify-between gap-2">
-                <Button type="button" size="sm" variant="secondary" onClick={() => void applyTemplate(tpl.id)} disabled={saving}>
+                <Button type="button" size="sm" variant="secondary" onClick={() => void applyTemplate(tpl)} disabled={saving}>
                   Use template
                 </Button>
                 {!tpl.isSystem && (

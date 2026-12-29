@@ -5,6 +5,14 @@ import { formatPrice, formatMoney, formatCountdown } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 import { sanitizeAnalyticsParams } from "@/lib/analytics";
 import { sanitizeMarkdownUrl } from "@/components/ui/MarkdownArticleViewer";
+import {
+  BUILTIN_TEMPLATE_PRESETS,
+  FEATURED_DURATION_WEEKS,
+  findTemplateForWeeks,
+  mergeCourseTemplates,
+  templateToWizardModules,
+  wizardModulesToBlueprintWeeks,
+} from "@/lib/course-templates";
 
 describe("safeNext (open-redirect guard)", () => {
   it("allows internal absolute paths", () => {
@@ -115,5 +123,26 @@ describe("markdown URL sanitizer", () => {
     expect(sanitizeMarkdownUrl("mailto:hello@edualttech.com", true)).toBe("mailto:hello@edualttech.com");
     expect(sanitizeMarkdownUrl("javascript:alert(1)", true)).toBeNull();
     expect(sanitizeMarkdownUrl("data:text/html,<script>alert(1)</script>")).toBeNull();
+  });
+});
+
+describe("course duration presets and blueprint conversion", () => {
+  it("provides presets for 2, 4, 6, and 8 weeks and merges DB templates cleanly", () => {
+    for (const w of FEATURED_DURATION_WEEKS) {
+      const tpl = findTemplateForWeeks(BUILTIN_TEMPLATE_PRESETS, w);
+      expect(tpl).toBeDefined();
+      expect(tpl!.durationWeeks).toBe(w);
+      const modules = templateToWizardModules(tpl!);
+      expect(modules).toHaveLength(w);
+      const bpWeeks = wizardModulesToBlueprintWeeks(modules, ["Testing"]);
+      expect(bpWeeks).toHaveLength(w);
+      const lastWeekReqs = bpWeeks[bpWeeks.length - 1]!.modules.flatMap((m) => m.requirements);
+      expect(lastWeekReqs.some((r) => r.requiredContentTypes.includes("PROJECT"))).toBe(true);
+    }
+
+    const dbEight = { ...findTemplateForWeeks(BUILTIN_TEMPLATE_PRESETS, 8)!, id: "db-id-8" };
+    const merged = mergeCourseTemplates([dbEight]);
+    expect(findTemplateForWeeks(merged, 8)?.id).toBe("db-id-8");
+    expect(findTemplateForWeeks(merged, 6)?.id).toBe("preset-six-week-comprehensive");
   });
 });

@@ -956,9 +956,282 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplateDefinition[] = [
       ],
     },
   },
+  {
+    slug: "eight-week-mastery",
+    name: "Eight-Week Mastery & Capstone Program",
+    durationWeeks: 8,
+    description: "Structured 8-week flagship track progressing from fundamentals to advanced systems, live workshops, and a multi-milestone portfolio capstone.",
+    structureJson: {
+      defaultCompletionRules: { ...DEFAULT_COMPLETION_RULES },
+      weeks: [
+        {
+          weekNumber: 1,
+          title: "Week 1: Orientation & Domain Foundations",
+          summary: "Course setup, mental models, and core concepts with instructor kickoff.",
+          expectedHours: 6,
+          modules: [
+            {
+              title: "Orientation & Setup",
+              description: "Environment preparation and foundational theory.",
+              units: [
+                {
+                  title: "Program Orientation & Workspace Setup",
+                  description: "Roadmap overview, tooling, and weekly study expectations.",
+                  learningObjective: "Prepare workspace and understand evaluation criteria.",
+                  requiredContentTypes: ["INTRODUCTION"],
+                  expectedMinutes: 25,
+                  isMandatory: true,
+                },
+                {
+                  title: "Foundational Concepts & Walkthrough",
+                  description: "Core domain reading paired with instructor walkthrough video.",
+                  learningObjective: "Explain core concepts and domain vocabulary.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Live Cohort Kickoff",
+                  description: "Live welcome session and early question resolution.",
+                  learningObjective: "Align on milestones and unblock initial setup.",
+                  requiredContentTypes: ["LIVE_SESSION"],
+                  expectedMinutes: 45,
+                  isMandatory: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 2,
+          title: "Week 2: Core Workflows & Guided Practice",
+          summary: "Master essential day-to-day workflows with hands-on exercises.",
+          expectedHours: 6,
+          modules: [
+            {
+              title: "Core Fluency",
+              description: "Structured practice building foundational fluency.",
+              units: [
+                {
+                  title: "Core Workflow Architecture",
+                  description: "Deep-dive reading and recorded practical demonstration.",
+                  learningObjective: "Execute standard workflows accurately.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Week 2 Foundations Assignment",
+                  description: "First graded hands-on exercise.",
+                  learningObjective: "Demonstrate clean baseline execution.",
+                  requiredContentTypes: ["ASSIGNMENT"],
+                  expectedMinutes: 120,
+                  isMandatory: true,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 3,
+          title: "Week 3: Applied Patterns & Doubt Clinic",
+          summary: "Combine core concepts into realistic applied tasks and review blockers live.",
+          expectedHours: 7,
+          modules: [
+            {
+              title: "Applied Problem Solving",
+              description: "Transition from isolated exercises to structured mini-builds.",
+              units: [
+                {
+                  title: "Applied Patterns & Case Walkthroughs",
+                  description: "Scenario-driven guide and video breakdown.",
+                  learningObjective: "Choose the right approach for common problem constraints.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Week 3 Live Doubt Clinic",
+                  description: "Live mentor Q&A and code/craft review.",
+                  learningObjective: "Resolve conceptual gaps before mid-program modules.",
+                  requiredContentTypes: ["DOUBT_SESSION"],
+                  expectedMinutes: 60,
+                  isMandatory: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 4,
+          title: "Week 4: Intermediate Systems & Mid-Program Check",
+          summary: "Build modular multi-step solutions and pass the mid-program checkpoint.",
+          expectedHours: 7,
+          modules: [
+            {
+              title: "Intermediate Craft",
+              description: "Modular composition and mid-course evaluation.",
+              units: [
+                {
+                  title: "Intermediate Modular Design",
+                  description: "Technical reading and recorded multi-part demonstration.",
+                  learningObjective: "Structure multi-part work cleanly.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 95,
+                  isMandatory: true,
+                },
+                {
+                  title: "Mid-Program Practical Checkpoint",
+                  description: "Cumulative Week 1-4 applied assignment.",
+                  learningObjective: "Validate readiness for advanced modules.",
+                  requiredContentTypes: ["ASSIGNMENT"],
+                  expectedMinutes: 120,
+                  isMandatory: true,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 5,
+          title: "Week 5: Advanced Techniques & Edge Cases",
+          summary: "Tackle performance, reliability, and advanced real-world patterns.",
+          expectedHours: 8,
+          modules: [
+            {
+              title: "Advanced Execution",
+              description: "High-bar domain techniques and troubleshooting.",
+              units: [
+                {
+                  title: "Advanced Patterns & Failure Handling",
+                  description: "In-depth guide plus instructor engineering breakdown.",
+                  learningObjective: "Anticipate and handle edge cases reliably.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 100,
+                  isMandatory: true,
+                },
+                {
+                  title: "Live Technique Critique Session",
+                  description: "Interactive feedback on intermediate work.",
+                  learningObjective: "Upgrade quality to production standards.",
+                  requiredContentTypes: ["LIVE_SESSION"],
+                  expectedMinutes: 60,
+                  isMandatory: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 6,
+          title: "Week 6: Industry Workflows & Production Standards",
+          summary: "Apply real-world quality standards and complete pre-capstone build.",
+          expectedHours: 8,
+          modules: [
+            {
+              title: "Production Readiness",
+              description: "Testing, documentation, and peer/mentor quality bars.",
+              units: [
+                {
+                  title: "Industry Case Studies & Quality Bars",
+                  description: "Real-world architecture review and annotated examples.",
+                  learningObjective: "Evaluate artifacts against industry benchmarks.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 90,
+                  isMandatory: true,
+                },
+                {
+                  title: "Week 6 Pre-Capstone Build",
+                  description: "Graded applied challenge simulating real constraints.",
+                  learningObjective: "Deliver tested, documented pre-capstone work.",
+                  requiredContentTypes: ["ASSIGNMENT"],
+                  expectedMinutes: 150,
+                  isMandatory: true,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 7,
+          title: "Week 7: Capstone Planning & Build Sprint",
+          summary: "Scope the final capstone project, lock milestones, and complete core implementation.",
+          expectedHours: 9,
+          modules: [
+            {
+              title: "Capstone Architecture & Sprint",
+              description: "Guided scoping and mid-sprint check-in.",
+              units: [
+                {
+                  title: "Capstone Brief, Architecture & Milestones",
+                  description: "How to scope, structure, and verify a portfolio-ready capstone.",
+                  learningObjective: "Finalize capstone plan and core implementation skeleton.",
+                  requiredContentTypes: ["READING", "VIDEO"],
+                  expectedMinutes: 75,
+                  isMandatory: true,
+                },
+                {
+                  title: "Live Capstone Sprint Review",
+                  description: "Interactive milestone critique and unblocking with mentor.",
+                  learningObjective: "Validate core build progress before final submission.",
+                  requiredContentTypes: ["DOUBT_SESSION"],
+                  expectedMinutes: 60,
+                  isMandatory: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          weekNumber: 8,
+          title: "Week 8: Final Capstone Delivery & Portfolio Defense",
+          summary: "Polish, verify, document, and present your evaluated 8-week capstone project.",
+          expectedHours: 10,
+          modules: [
+            {
+              title: "Capstone Completion & Evaluation",
+              description: "End-to-end capstone submission reviewed against weighted rubric.",
+              units: [
+                {
+                  title: "Eight-Week Flagship Capstone Project",
+                  description: "Four-milestone portfolio capstone project evaluated on weighted rubric criteria.",
+                  learningObjective: "Deliver, verify, document, and present an industry-grade capstone.",
+                  requiredContentTypes: ["PROJECT"],
+                  expectedMinutes: 480,
+                  isMandatory: true,
+                  projectSpec: {
+                    problemDomain: "Flagship Portfolio Capstone",
+                    objective: "Research, architect, build, test, and present a comprehensive real-world solution.",
+                    expectedSkills: ["Research & scoping", "Architecture", "Implementation", "Verification", "Stakeholder presentation"],
+                    complexity: "CAPSTONE",
+                    estimatedHours: 8,
+                    deliverables: ["Problem & architecture brief", "Core working build", "Verification & QA notes", "Final demo & documentation"],
+                    submissionRequirements: ["Milestone submissions", "Final repository / artifact link & walkthrough"],
+                    milestonesOutline: [
+                      { title: "Milestone 1: Brief & Architecture", deliverables: ["Scope doc & design"] },
+                      { title: "Milestone 2: Core Implementation", deliverables: ["Working core build"] },
+                      { title: "Milestone 3: Verification & Polish", deliverables: ["QA checklist & improvements"] },
+                      { title: "Milestone 4: Final Delivery & Presentation", deliverables: ["Final portfolio submission"] },
+                    ],
+                    evaluationDimensions: [
+                      { name: "Problem Framing & Architecture", weightPct: 20, description: "Clear scope and sound structure" },
+                      { name: "Execution & Craft", weightPct: 40, description: "Quality, completeness, and reliability" },
+                      { name: "Testing & Iteration", weightPct: 20, description: "Evidence of verification and edge-case handling" },
+                      { name: "Documentation & Demo", weightPct: 20, description: "Clear presentation and handover notes" },
+                    ],
+                    minAcceptanceConditions: "All required milestones accepted and weighted rubric score >= 65%.",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];
 
-/** Ensures the 3 built-in program templates exist in PostgreSQL idempotently. */
+/** Ensures all 7 built-in program templates (1, 2, 3, 4, 5, 6, and 8 weeks) exist in PostgreSQL idempotently. */
 export async function ensureSystemTemplates(): Promise<void> {
   for (const tpl of BUILT_IN_TEMPLATES) {
     await prisma.courseTemplate.upsert({

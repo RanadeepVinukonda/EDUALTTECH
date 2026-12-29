@@ -19,7 +19,17 @@ import CurrencyRupee from "@mui/icons-material/CurrencyRupee";
 import Image from "@mui/icons-material/Image";
 import Category from "@mui/icons-material/Category";
 import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
-import { apiGet, apiPost, ApiError } from "@/lib/api";
+import { apiGet, apiPost, apiPut, ApiError } from "@/lib/api";
+import {
+  BUILTIN_TEMPLATE_PRESETS,
+  FEATURED_DURATION_WEEKS,
+  findTemplateForWeeks,
+  mergeCourseTemplates,
+  templateToWizardModules,
+  wizardModulesToBlueprintWeeks,
+  type WizardMilestoneItem,
+  type WizardWeekModule,
+} from "@/lib/course-templates";
 import { notifyError, notifySuccess } from "@/lib/notify";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -66,22 +76,8 @@ interface TutorialSection {
   subLessons: TutorialSubLesson[];
 }
 
-// Course Module item (skeleton)
-interface CourseMilestoneItem {
-  id: string;
-  title: string;
-  type: "VIDEO" | "READING" | "ASSIGNMENT" | "QUIZ" | "LIVE";
-  duration: string;
-  mentorNotes: string; // Guidance for the mentor who will fill the contents
-}
-
-// Course Module / Week
-interface CourseWeekModule {
-  id: string;
-  title: string; // e.g. "Week 1: Fundamentals of Python"
-  summary: string;
-  items: CourseMilestoneItem[];
-}
+type CourseMilestoneItem = WizardMilestoneItem;
+type CourseWeekModule = WizardWeekModule;
 
 export default function AdminNewCourseWizard() {
   const router = useRouter();
@@ -112,47 +108,48 @@ export default function AdminNewCourseWizard() {
   const [priceRupees, setPriceRupees] = useState("");
   const [hasCertificate, setHasCertificate] = useState(true);
 
-  // Course Skeleton Weeks - starts empty so admin structures syllabus manually or from 1–6 week templates
+  // Course Skeleton Weeks - populated from 2/4/6/8-week (or 1/3/5-week) blueprint templates or edited manually
   const [modules, setModules] = useState<CourseWeekModule[]>([]);
-  const [templates, setTemplates] = useState<CourseTemplateRow[]>([]);
+  const [templates, setTemplates] = useState<CourseTemplateRow[]>(BUILTIN_TEMPLATE_PRESETS);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [selectedDurationWeeks, setSelectedDurationWeeks] = useState<number | null>(null);
+  const [showAllDurations, setShowAllDurations] = useState(false);
 
   useEffect(() => {
     apiGet<{ templates: CourseTemplateRow[] }>("/admin/course-templates")
-      .then((res) => setTemplates(res.templates ?? []))
+      .then((res) => {
+        const merged = mergeCourseTemplates(res.templates ?? []);
+        setTemplates(merged);
+        setSelectedTemplateId((prev) => {
+          if (!prev || !prev.startsWith("preset-")) return prev;
+          const slug = prev.replace(/^preset-/, "");
+          return merged.find((t) => t.slug === slug)?.id ?? prev;
+        });
+      })
       .catch(() => undefined);
   }, []);
 
-  function applyCourseTemplate(tpl: CourseTemplateRow) {
-    const mapped: CourseWeekModule[] = (tpl.structureJson?.weeks ?? []).map((w, wi) => ({
-      id: `tpl-${tpl.id}-w-${wi + 1}-${Date.now()}`,
-      title: w.title,
-      summary: w.summary ?? "",
-      items: (w.modules ?? []).flatMap((m) =>
-        (m.units ?? []).map((u, ui) => {
-          const types = u.requiredContentTypes ?? [];
-          const mappedType: CourseMilestoneItem["type"] = types.includes("PROJECT")
-            ? "ASSIGNMENT"
-            : types.includes("ASSIGNMENT") || types.includes("PRACTICAL_EXERCISE")
-              ? "ASSIGNMENT"
-              : types.includes("LIVE_SESSION") || types.includes("DOUBT_SESSION")
-                ? "LIVE"
-                : types.includes("VIDEO") && !types.includes("READING")
-                  ? "VIDEO"
-                  : "READING";
-          return {
-            id: `tpl-${tpl.id}-u-${wi + 1}-${ui + 1}-${Math.random().toString(36).slice(2, 6)}`,
-            title: u.title,
-            type: mappedType,
-            duration: u.expectedMinutes ? `${u.expectedMinutes} min` : "30 min",
-            mentorNotes: u.learningObjective || u.description || `Author ${types.join(" + ").toLowerCase()} material`,
-          };
-        }),
-      ),
-    }));
-    setModules(mapped);
+  function applyCourseTemplate(tpl: CourseTemplateRow, silent = false) {
+    setModules(templateToWizardModules(tpl));
     setSelectedTemplateId(tpl.id);
-    notifySuccess(`Applied "${tpl.name}" (${tpl.durationWeeks} ${tpl.durationWeeks === 1 ? "week" : "weeks"})`);
+    setSelectedDurationWeeks(tpl.durationWeeks);
+    if (!silent) {
+      notifySuccess(`Loaded "${tpl.name}" (${tpl.durationWeeks} ${tpl.durationWeeks === 1 ? "week" : "weeks"})`);
+    }
+  }
+
+  function handleSelectDuration(weeks: number | null) {
+    setSelectedDurationWeeks(weeks);
+    if (weeks === null) {
+      setSelectedTemplateId(null);
+      setModules([]);
+      return;
+    }
+    const match = findTemplateForWeeks(templates, weeks);
+    if (match) {
+      applyCourseTemplate(match, true);
+      notifySuccess(`Loaded ${weeks}-week blueprint template`);
+    }
   }
 
   // Resource Sections & Sub-lessons - starts clean without mock articles
@@ -346,7 +343,7 @@ export default function AdminNewCourseWizard() {
           summary?: string | null;
           lessons?: Array<{
             title: string;
-            type: "VIDEO" | "READING";
+            type: "VIDEO" | "READING" | "PROJECT";
             textContent?: string | null;
           }>;
         }>;
@@ -373,22 +370,31 @@ export default function AdminNewCourseWizard() {
         initialChapters = modules.map((m) => ({
           title: m.title,
           summary: m.summary,
-          topics: m.items.map((item) => ({
-            title:
-              item.type !== "VIDEO" && item.type !== "READING" && item.duration
-                ? `${item.title} (${item.duration})`
-                : item.title,
-            summary: `[${item.type}] ${item.mentorNotes}`,
-            lessons: [
-              {
-                title: item.title,
-                type: (item.type === "VIDEO" ? "VIDEO" : "READING") as "VIDEO" | "READING",
-                textContent: `### Topic Outline\n\n- **Type:** ${item.type}\n${item.type !== "VIDEO" && item.type !== "READING" && item.duration ? `- **Duration:** ${item.duration}\n` : ""}- **Mentor Scope:** ${item.mentorNotes}\n\n*Note for Mentor: Please upload video/notes for this syllabus item.*`,
-              },
-            ],
-          })),
+          topics: m.items.map((item) => {
+            const lessonType: "VIDEO" | "READING" | "PROJECT" = item.requiredContentTypes?.includes("PROJECT")
+              ? "PROJECT"
+              : item.type === "VIDEO"
+                ? "VIDEO"
+                : "READING";
+            return {
+              title:
+                item.type !== "VIDEO" && item.type !== "READING" && item.duration
+                  ? `${item.title} (${item.duration})`
+                  : item.title,
+              summary: `[${item.type}] ${item.mentorNotes}`,
+              lessons: [
+                {
+                  title: item.title,
+                  type: lessonType,
+                  textContent: `### Topic Outline\n\n- **Type:** ${item.type}\n${item.type !== "VIDEO" && item.type !== "READING" && item.duration ? `- **Duration:** ${item.duration}\n` : ""}- **Mentor Scope:** ${item.mentorNotes}\n\n*Note for Mentor: Please author lesson material for this syllabus item.*`,
+                },
+              ],
+            };
+          }),
         }));
       }
+
+      const estimatedTotalHours = modules.reduce((sum, w) => sum + (w.expectedHours ?? 6), 0);
 
       const payload = {
         title: title.trim(),
@@ -399,6 +405,7 @@ export default function AdminNewCourseWizard() {
         level,
         tags,
         features: features.slice(0, 4),
+        durationHours: kind === "PAID_COURSE" && estimatedTotalHours > 0 ? estimatedTotalHours : undefined,
         pricePaise,
         thumbnailUrl: thumbnailUrl.trim() || null,
         initialChapters,
@@ -406,10 +413,28 @@ export default function AdminNewCourseWizard() {
 
       const res = await apiPost<{ course: { id: string; slug: string } }>("/courses", payload);
 
-      if (kind === "PAID_COURSE" && selectedTemplateId) {
-        await apiPost(`/admin/courses/${res.course.id}/blueprint/apply-template`, {
-          templateId: selectedTemplateId,
-        }).catch(() => undefined);
+      if (kind === "PAID_COURSE") {
+        const matchedDbTemplate = selectedTemplateId && !selectedTemplateId.startsWith("preset-")
+          ? templates.find((t) => t.id === selectedTemplateId)
+          : selectedDurationWeeks
+            ? templates.find((t) => !t.id.startsWith("preset-") && t.durationWeeks === selectedDurationWeeks)
+            : undefined;
+
+        if (matchedDbTemplate) {
+          await apiPost(`/admin/courses/${res.course.id}/blueprint/apply-template`, {
+            templateId: matchedDbTemplate.id,
+          }).catch(() => undefined);
+        }
+
+        if (modules.length > 0) {
+          await apiPut(`/admin/courses/${res.course.id}/blueprint`, {
+            metadata: {
+              durationHours: estimatedTotalHours || modules.length * 6,
+              expectedWeeklyHours: 6,
+            },
+            weeks: wizardModulesToBlueprintWeeks(modules, tags),
+          }).catch(() => undefined);
+        }
       }
 
       notifySuccess(
@@ -656,6 +681,66 @@ export default function AdminNewCourseWizard() {
                   />
                 </div>
               </div>
+
+              {/* Program Duration & Blueprint Template Selection */}
+              {kind === "PAID_COURSE" && (
+                <div className="rounded-xl border border-brand-200/80 bg-brand-50/40 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="block text-sm font-semibold text-ink-900">
+                        Program Duration &amp; Blueprint Template
+                      </span>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Pick a course length (2, 4, 6, or 8 weeks) to auto-generate a ready weekly curriculum template in the Course Builder.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAllDurations((prev) => !prev)}
+                      className="text-xs font-semibold text-brand-700 hover:underline"
+                    >
+                      {showAllDurations ? "Show 2/4/6/8w only" : "More lengths (1w, 3w, 5w)"}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {(showAllDurations ? [1, 2, 3, 4, 5, 6, 8] : [...FEATURED_DURATION_WEEKS]).map((w) => {
+                      const active = selectedDurationWeeks === w;
+                      return (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => handleSelectDuration(w)}
+                          className={cn(
+                            "rounded-xl border px-3.5 py-2 text-xs font-semibold transition",
+                            active
+                              ? "border-brand-600 bg-brand-600 text-white shadow-sm"
+                              : "border-slate-200 bg-white text-ink-800 hover:border-brand-400 hover:bg-brand-50/50",
+                          )}
+                        >
+                          {w} {w === 1 ? "Week" : "Weeks"}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => handleSelectDuration(null)}
+                      className={cn(
+                        "rounded-xl border px-3.5 py-2 text-xs font-semibold transition",
+                        selectedDurationWeeks === null
+                          ? "border-ink-900 bg-ink-900 text-white"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-slate-400",
+                      )}
+                    >
+                      Custom / Blank
+                    </button>
+                  </div>
+                  {selectedDurationWeeks !== null && modules.length > 0 && (
+                    <p className="text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                      Ready: Loaded {modules.length}-week template ({modules.reduce((n, m) => n + m.items.length, 0)} structured lessons, live clinics &amp; capstone) — customizable in Step 2.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Certificate Radio (Requested: only put certificates as radio button) */}
               {kind === "PAID_COURSE" && (
@@ -1296,25 +1381,82 @@ export default function AdminNewCourseWizard() {
             </div>
           </div>
 
-          {/* Quick-Start Course Templates (1 to 6 Weeks + Capstone) */}
-          {templates.length > 0 && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-ink-900">Starter Course Templates (1 to 6 Weeks)</h3>
-                  <p className="text-xs text-slate-500">
-                    Load a structured syllabus (Readings, Videos, Live Sessions, Assignments &amp; Final Capstone), then customize anything below.
-                  </p>
-                </div>
+          {/* Quick-Start Blueprint Templates (2, 4, 6, 8 Weeks + Custom) */}
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-ink-900">
+                  Blueprint Duration &amp; Course Templates
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Choose a 2, 4, 6, or 8 week duration (or another length) to auto-load a complete syllabus template with Readings, Videos, Live Clinics, Assignments &amp; Final Capstone.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
                 {selectedTemplateId && (
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                    Template linked to Blueprint
+                    Blueprint template active
                   </span>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setShowAllDurations((prev) => !prev)}
+                  className="text-xs font-semibold text-brand-700 hover:underline"
+                >
+                  {showAllDurations ? "Compact durations" : "All templates"}
+                </button>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {templates.map((tpl) => {
+            </div>
+
+            {/* Quick Duration Pills: 2 Weeks, 4 Weeks, 6 Weeks, 8 Weeks */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-slate-500 mr-1">Quick duration:</span>
+              {(showAllDurations ? [1, 2, 3, 4, 5, 6, 8] : [...FEATURED_DURATION_WEEKS]).map((w) => {
+                const active = selectedDurationWeeks === w;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => handleSelectDuration(w)}
+                    className={cn(
+                      "rounded-lg border px-3 py-1.5 text-xs font-semibold transition",
+                      active
+                        ? "border-brand-600 bg-brand-600 text-white shadow-xs"
+                        : "border-slate-200 bg-slate-50 text-ink-800 hover:border-brand-400 hover:bg-white",
+                    )}
+                  >
+                    {w} {w === 1 ? "Week" : "Weeks"}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => handleSelectDuration(null)}
+                className={cn(
+                  "rounded-lg border px-3 py-1.5 text-xs font-semibold transition",
+                  selectedDurationWeeks === null && modules.length === 0
+                    ? "border-ink-900 bg-ink-900 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-400",
+                )}
+              >
+                Start Blank
+              </button>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {templates
+                .filter(
+                  (tpl) =>
+                    showAllDurations ||
+                    !tpl.isSystem ||
+                    (FEATURED_DURATION_WEEKS as readonly number[]).includes(tpl.durationWeeks),
+                )
+                .map((tpl) => {
                   const active = selectedTemplateId === tpl.id;
+                  const totalUnits = (tpl.structureJson?.weeks ?? []).reduce(
+                    (sum, wk) => sum + (wk.modules ?? []).reduce((mSum, mod) => mSum + (mod.units?.length ?? 0), 0),
+                    0,
+                  );
                   return (
                     <button
                       key={tpl.id}
@@ -1323,23 +1465,27 @@ export default function AdminNewCourseWizard() {
                       className={cn(
                         "flex flex-col justify-between rounded-xl border p-3 text-left transition",
                         active
-                          ? "border-brand-600 bg-brand-50/60 ring-1 ring-brand-600"
+                          ? "border-brand-600 bg-brand-50/70 ring-1 ring-brand-600"
                           : "border-slate-200 bg-slate-50/60 hover:border-brand-400 hover:bg-white",
                       )}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-ink-900">{tpl.name}</span>
-                        <span className="shrink-0 rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200">
-                          {tpl.durationWeeks}w
-                        </span>
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-ink-900">{tpl.name}</span>
+                          <span className="shrink-0 rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200">
+                            {tpl.durationWeeks}w
+                          </span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{tpl.description}</p>
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{tpl.description}</p>
+                      <span className="mt-2 text-[11px] font-medium text-slate-500">
+                        {tpl.durationWeeks} {tpl.durationWeeks === 1 ? "week" : "weeks"} · {totalUnits} lessons &amp; capstone
+                      </span>
                     </button>
                   );
                 })}
-              </div>
             </div>
-          )}
+          </div>
 
           {/* List of Weeks / Modules */}
           <div className="space-y-6">
@@ -1348,25 +1494,37 @@ export default function AdminNewCourseWizard() {
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-brand-50 text-brand-600 mb-3">
                   <School fontSize="large" />
                 </div>
-                <h3 className="font-display text-base font-semibold text-ink-900">No Weeks Added Yet</h3>
+                <h3 className="font-display text-base font-semibold text-ink-900">Choose a Template or Add Week 1</h3>
                 <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-                  Start structuring your course syllabus manually. Add your first week module and define the milestone topics.
+                  Select a 2, 4, 6, or 8-week blueprint template above to auto-fill the full curriculum, or start manually from Week 1.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const newMod: CourseWeekModule = {
-                      id: `mod-${Date.now()}`,
-                      title: "Week 1",
-                      summary: "",
-                      items: [],
-                    };
-                    setModules([newMod]);
-                  }}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 transition"
-                >
-                  <Add fontSize="small" /> Add Week 1
-                </button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {FEATURED_DURATION_WEEKS.map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => handleSelectDuration(w)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-brand-200 bg-white px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 transition"
+                    >
+                      Use {w}-Week Template
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newMod: CourseWeekModule = {
+                        id: `mod-${Date.now()}`,
+                        title: "Week 1",
+                        summary: "",
+                        items: [],
+                      };
+                      setModules([newMod]);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 transition"
+                  >
+                    <Add fontSize="small" /> Add Week 1 Manually
+                  </button>
+                </div>
               </div>
             ) : (
               modules.map((mod, modIdx) => (

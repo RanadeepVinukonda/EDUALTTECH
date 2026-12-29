@@ -38,7 +38,7 @@ const WORKSPACE_TABS: { key: CourseWorkspaceTab; label: string }[] = [
   { key: "details", label: "Details" },
   { key: "blueprint", label: "Blueprint Studio" },
   { key: "review", label: "Review & Publish" },
-  { key: "roadmap", label: "Legacy Curriculum" },
+  { key: "roadmap", label: "Curriculum Chapters" },
   { key: "participants", label: "Participants" },
 ];
 
@@ -158,7 +158,14 @@ function EditWorkspace({ id, initialTab }: { id: string; initialTab: CourseWorks
       {tab === "details" && <CourseForm initial={initial} mode="edit" onSaved={reload} />}
       {tab === "blueprint" && <AdminBlueprintStudio courseId={id} />}
       {tab === "review" && <AdminCourseReviewWorkbench courseId={id} />}
-      {tab === "roadmap" && <AdminRoadmapBuilder courseId={id} courseTitle={c.title} embedded />}
+      {tab === "roadmap" && (
+        <AdminRoadmapBuilder
+          courseId={id}
+          courseTitle={c.title}
+          embedded
+          onOpenBlueprint={() => switchTab("blueprint")}
+        />
+      )}
       {tab === "participants" && <AdminParticipants courseId={id} embedded />}
     </div>
   );

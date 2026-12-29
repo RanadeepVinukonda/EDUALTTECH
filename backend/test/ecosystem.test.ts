@@ -73,8 +73,8 @@ describe("Course Ecosystem Core Engines", () => {
     expect(evalRes.scaledScore).toBe(39);
   });
 
-  it("provides valid 1-through-6 week built-in templates with 100%-normalized capstone dimensions", () => {
-    expect(BUILT_IN_TEMPLATES.map((t) => t.durationWeeks)).toEqual([1, 2, 3, 4, 5, 6]);
+  it("provides valid 1-through-8 week built-in templates with 100%-normalized capstone dimensions", () => {
+    expect(BUILT_IN_TEMPLATES.map((t) => t.durationWeeks)).toEqual([1, 2, 3, 4, 5, 6, 8]);
     for (const tpl of BUILT_IN_TEMPLATES) {
       expect(tpl.structureJson.weeks).toHaveLength(tpl.durationWeeks);
       const units = tpl.structureJson.weeks.flatMap((w) => w.modules.flatMap((m) => m.units));

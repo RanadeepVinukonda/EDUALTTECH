@@ -51,10 +51,12 @@ export default function AdminRoadmapBuilder({
   courseId,
   courseTitle,
   embedded = false,
+  onOpenBlueprint,
 }: {
   courseId: string;
   courseTitle?: string;
   embedded?: boolean;
+  onOpenBlueprint?: () => void;
 }) {
   const { data, error, loading, reload, mutate } = useAsync(() => apiGet<Roadmap>(`/courses/${courseId}/roadmap`), [courseId]);
 
@@ -78,6 +80,28 @@ export default function AdminRoadmapBuilder({
           }
         />
       )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50/50 px-4 py-3 text-xs text-brand-900">
+        <span>
+          Want a quick 2, 4, 6, or 8-week syllabus template (Readings, Videos, Live Sessions, Assignments &amp; Capstone)?
+        </span>
+        {onOpenBlueprint ? (
+          <button
+            type="button"
+            onClick={onOpenBlueprint}
+            className="font-semibold text-brand-700 hover:underline"
+          >
+            Open Blueprint &amp; Duration Templates →
+          </button>
+        ) : (
+          <Link
+            href={`/dashboard/admin/courses/${courseId}?tab=blueprint`}
+            className="font-semibold text-brand-700 hover:underline"
+          >
+            Open Blueprint &amp; Duration Templates →
+          </Link>
+        )}
+      </div>
 
       {error ? (
         <ErrorState message={rmError(error, "Could not load the roadmap.")} onRetry={reload} />
