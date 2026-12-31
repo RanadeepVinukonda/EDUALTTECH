@@ -312,7 +312,7 @@ export function templateToWizardModules(tpl: CourseTemplateRow): WizardWeekModul
   const stamp = Date.now();
   return (tpl.structureJson?.weeks ?? []).map((w, wi) => ({
     id: `tpl-${tpl.slug}-w-${wi + 1}-${stamp}`,
-    title: w.title,
+    title: w.title.replace(/^week\s*\d+\s*:\s*/i, "").trim() || w.title,
     summary: w.summary ?? "",
     expectedHours: w.expectedHours ?? 6,
     items: (w.modules ?? []).flatMap((m) =>

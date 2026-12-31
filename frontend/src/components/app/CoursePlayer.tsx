@@ -226,6 +226,7 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
   const [contextOpen, setContextOpen] = useState(false);
   const [showDoubtModal, setShowDoubtModal] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<null | "complete" | "draft" | "submit" | "join">(null);
 
   // Assignment form state
   const [aText, setAText] = useState("");
@@ -332,6 +333,7 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
 
   async function markLessonComplete(lessonId: string) {
     setBusy(true);
+    setBusyAction("complete");
     try {
       await apiPost(`/learn/lessons/${lessonId}/complete`, {});
       notifySuccess("Lesson marked complete.");
@@ -340,6 +342,7 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
       notifyError(describeError(e, "Could not update completion."));
     } finally {
       setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -367,6 +370,7 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
   async function submitAssignment(mode: "DRAFT" | "SUBMIT") {
     if (!activeAssignment) return;
     setBusy(true);
+    setBusyAction(mode === "DRAFT" ? "draft" : "submit");
     try {
       await apiPost(`/learn/assignments/${activeAssignment.id}/submissions`, {
         mode,
@@ -375,7 +379,7 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
         repoUrl: aRepo.trim() || null,
         attachmentPaths: aFiles,
       });
-      notifySuccess(mode === "SUBMIT" ? "Assignment submitted for mentor review!" : "Draft saved.");
+      notifySuccess(mode === "SUBMIT" ? "Assignment submitted for review." : "Draft saved.");
       if (mode === "SUBMIT") {
         setAText("");
         setAUrl("");
@@ -387,12 +391,14 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
       notifyError(describeError(e, "Could not save assignment submission."));
     } finally {
       setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function submitProject(mode: "DRAFT" | "SUBMIT") {
     if (!activeProject) return;
     setBusy(true);
+    setBusyAction(mode === "DRAFT" ? "draft" : "submit");
     try {
       await apiPost(`/learn/projects/${activeProject.id}/submissions`, {
         milestoneId: selectedMilestoneId,
@@ -401,7 +407,7 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
         linksJson: Object.keys(pLinks).length ? pLinks : null,
         attachmentPaths: pFiles,
       });
-      notifySuccess(mode === "SUBMIT" ? "Project deliverable submitted!" : "Project draft saved.");
+      notifySuccess(mode === "SUBMIT" ? "Project submitted for review." : "Project draft saved.");
       if (mode === "SUBMIT") {
         setPNotes("");
         setPFiles([]);
@@ -411,11 +417,13 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
       notifyError(describeError(e, "Could not save project submission."));
     } finally {
       setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function joinMeeting(meetingId: string) {
     setBusy(true);
+    setBusyAction("join");
     try {
       const res = await apiPost<{ meetingUrl: string }>(`/learn/meetings/${meetingId}/join`, {});
       window.open(res.meetingUrl, "_blank", "noopener,noreferrer");
@@ -424,6 +432,7 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
       notifyError(describeError(e, "Session is not open for joining yet."));
     } finally {
       setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -432,23 +441,86 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
 
   const completedSet = new Set(data.completedLessonIds);
   const progressPct = data.completion?.overallPct ?? 0;
+  const totalLessonCount = flatLessons.size;
+
+  function formatDurationLabel(mins?: number | null): string | null {
+    if (!mins || !Number.isFinite(mins)) return null;
+    if (mins >= 60) {
+      const hrs = mins / 60;
+      return `${Number.isInteger(hrs) ? hrs : hrs.toFixed(1)} hr`;
+    }
+    return `${mins} min`;
+  }
+
+  function parseLegacyOutline(raw?: string | null): {
+    isLegacyScaffold: boolean;
+    unitType?: string;
+    duration?: string;
+    objective?: string;
+  } {
+    if (!raw) return { isLegacyScaffold: false };
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith("### Topic Outline") && !trimmed.includes("Note for Mentor:")) {
+      return { isLegacyScaffold: false };
+    }
+    const typeMatch = trimmed.match(/\*\*Type:\*\*\s*([^\n]+)/i);
+    const durMatch = trimmed.match(/\*\*Duration:\*\*\s*([^\n]+)/i);
+    const scopeMatch = trimmed.match(/\*\*Mentor Scope:\*\*\s*([^\n]+)/i);
+    return {
+      isLegacyScaffold: true,
+      unitType: typeMatch?.[1]?.trim(),
+      duration: durMatch?.[1]?.trim(),
+      objective: scopeMatch?.[1]?.trim(),
+    };
+  }
+
+  function stripTrailingDuration(title: string): string {
+    return title.replace(/\s*\(\d+\s*(?:min|hr|hrs|h|m)\)\s*$/i, "").trim();
+  }
+
+  function lessonIcon(l: PlayerLesson, isActive: boolean) {
+    const cls = `shrink-0 ${isActive ? "text-brand-700" : "text-slate-400"}`;
+    const uType = (l.unitType ?? "").toUpperCase();
+    const titleLower = l.title.toLowerCase();
+    if (l.videoPlaybackUrl || l.type === "VIDEO" || uType === "VIDEO") return <PlayCircle className={cls} sx={{ fontSize: 15 }} />;
+    if (uType === "LIVE_SESSION" || uType === "DOUBT_SESSION" || titleLower.includes("live ") || titleLower.includes("doubt session")) {
+      return <EventOutlined className={cls} sx={{ fontSize: 15 }} />;
+    }
+    if (l.type === "PROJECT" || uType === "PROJECT" || titleLower.includes("capstone") || titleLower.includes("project")) {
+      return <ArchitectureOutlined className={cls} sx={{ fontSize: 15 }} />;
+    }
+    if (uType === "ASSIGNMENT" || uType === "PRACTICAL_EXERCISE") return <AssignmentOutlined className={cls} sx={{ fontSize: 15 }} />;
+    return <ArticleOutlined className={cls} sx={{ fontSize: 15 }} />;
+  }
+
+  function getPaneLabel(pane: ActivePane): string {
+    if (pane.kind === "orientation") return "Orientation";
+    if (pane.kind === "meetings") return "Live sessions";
+    if (pane.kind === "lesson") return flatLessons.get(pane.id)?.lesson.title ?? "Next lesson";
+    if (pane.kind === "assignment") return data?.assignments.find((a) => a.id === pane.id)?.title ?? "Assignment";
+    if (pane.kind === "project") return data?.projects.find((p) => p.id === pane.id)?.title ?? "Project";
+    return "Continue";
+  }
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
-      <div className="border-b border-slate-200 px-4 py-3">
+      <div className="border-b border-slate-200 px-4 py-3.5">
         <Link href={`/dashboard/courses/${data.course.slug}`} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
           <ArrowBack fontSize="inherit" /> Course overview
         </Link>
-        <h2 className="mt-1 line-clamp-2 font-display text-sm font-semibold text-ink-900">{data.course.title}</h2>
-        <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-600">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-            <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${progressPct}%` }} />
+        <h2 className="mt-1.5 line-clamp-2 font-display text-sm font-semibold text-ink-900">{data.course.title}</h2>
+        <div className="mt-2.5 space-y-1.5">
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+            <div className="h-full rounded-full bg-brand-600 transition-all duration-300" style={{ width: `${progressPct}%` }} />
           </div>
-          <span className="font-semibold tabular-nums">{progressPct}%</span>
+          <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+            <span>{completedSet.size} of {totalLessonCount} completed</span>
+            <span className="font-semibold text-ink-700">{progressPct}%</span>
+          </div>
         </div>
       </div>
 
-      <nav aria-label="Course curriculum" className="flex-1 space-y-4 overflow-y-auto px-3 py-4 text-xs">
+      <nav aria-label="Course curriculum" className="flex-1 space-y-5 overflow-y-auto px-3 py-4 text-xs">
         <button
           type="button"
           onClick={() => { setActive({ kind: "orientation" }); setLeftDrawerOpen(false); }}
@@ -456,36 +528,51 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
             active.kind === "orientation" ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-700 hover:bg-slate-100"
           }`}
         >
-          <WorkspacePremiumOutlined fontSize="small" /> Orientation & Completion
+          <WorkspacePremiumOutlined fontSize="small" /> Overview & progress
         </button>
 
         {data.chapters.map((ch) => (
           <div key={ch.id} className="space-y-1.5">
             <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">{ch.title}</p>
-            {ch.topics.map((top) => (
-              <div key={top.id} className="space-y-1">
-                <p className="px-2 text-[11px] font-semibold text-slate-700">{top.title}</p>
-                {top.lessons.map((l) => {
-                  const done = completedSet.has(l.id);
-                  const isActive = active.kind === "lesson" && active.id === l.id;
-                  const hasVideo = Boolean(l.videoPlaybackUrl || l.type === "VIDEO");
-                  return (
-                    <button
-                      key={l.id}
-                      type="button"
-                      onClick={() => { setActive({ kind: "lesson", id: l.id }); setLeftDrawerOpen(false); }}
-                      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition ${
-                        isActive ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-700 hover:bg-slate-100"
-                      }`}
-                    >
-                      {done ? <CheckCircle className="shrink-0 text-brand-600" sx={{ fontSize: 16 }} /> : <RadioButtonUnchecked className="shrink-0 text-slate-400" sx={{ fontSize: 16 }} />}
-                      {hasVideo ? <PlayCircle className="shrink-0 text-slate-400" sx={{ fontSize: 15 }} /> : <ArticleOutlined className="shrink-0 text-slate-400" sx={{ fontSize: 15 }} />}
-                      <span className="min-w-0 flex-1 truncate">{l.title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+            {ch.topics.map((top) => {
+              const hideDuplicateTopicHeading =
+                top.lessons.length === 1 &&
+                stripTrailingDuration(top.title).toLowerCase() === top.lessons[0]!.title.trim().toLowerCase();
+              return (
+                <div key={top.id} className="space-y-0.5">
+                  {!hideDuplicateTopicHeading && (
+                    <p className="px-2 pt-1 text-[11px] font-semibold text-slate-600">{stripTrailingDuration(top.title)}</p>
+                  )}
+                  {top.lessons.map((l) => {
+                    const done = completedSet.has(l.id);
+                    const isActive = active.kind === "lesson" && active.id === l.id;
+                    const durMatch = top.title.match(/\((\d+\s*(?:min|hr|hrs|h|m))\)/i)?.[1];
+                    const durLabel = formatDurationLabel(l.estimatedMinutes) ?? durMatch ?? null;
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => { setActive({ kind: "lesson", id: l.id }); setLeftDrawerOpen(false); }}
+                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition ${
+                          isActive ? "bg-brand-50 font-semibold text-brand-800" : "text-ink-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {done ? (
+                          <CheckCircle className="shrink-0 text-brand-600" sx={{ fontSize: 16 }} />
+                        ) : (
+                          <RadioButtonUnchecked className="shrink-0 text-slate-300" sx={{ fontSize: 16 }} />
+                        )}
+                        {lessonIcon(l, isActive)}
+                        <span className="min-w-0 flex-1 truncate">{l.title}</span>
+                        {durLabel && (
+                          <span className="shrink-0 text-[10px] font-medium text-slate-400 tabular-nums">{durLabel}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
           </div>
         ))}
 
@@ -696,28 +783,52 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
             )}
 
             {/* LESSON (VIDEO & EDITORIAL READER) */}
-            {active.kind === "lesson" && activeLessonMeta && (
+            {active.kind === "lesson" && activeLessonMeta && (() => {
+              const lesson = activeLessonMeta.lesson;
+              const scaffold = parseLegacyOutline(lesson.textContent);
+              const durText = formatDurationLabel(lesson.estimatedMinutes) ?? scaffold.duration ?? null;
+              const displayObjective = lesson.learningObjective || scaffold.objective || null;
+              const cleanModuleLabel =
+                stripTrailingDuration(activeLessonMeta.moduleTitle).toLowerCase() === lesson.title.trim().toLowerCase()
+                  ? null
+                  : stripTrailingDuration(activeLessonMeta.moduleTitle);
+              const typeBadge =
+                lesson.type === "PROJECT" || lesson.title.toLowerCase().includes("capstone")
+                  ? "Capstone project"
+                  : lesson.videoPlaybackUrl || lesson.type === "VIDEO"
+                    ? "Video lesson"
+                    : scaffold.unitType
+                      ? scaffold.unitType.replace(/_/g, " ").toLowerCase().replace(/^./, (c) => c.toUpperCase())
+                      : "Reading";
+
+              return (
               <div className="space-y-6">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">
-                    {activeLessonMeta.weekTitle} · {activeLessonMeta.moduleTitle}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                    <h1 className="font-display text-2xl font-bold text-ink-900">{activeLessonMeta.lesson.title}</h1>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span>{activeLessonMeta.weekTitle}</span>
+                    {cleanModuleLabel && <span>· {cleanModuleLabel}</span>}
+                    <span className="rounded-md bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      {typeBadge}
+                    </span>
+                    {durText && <span className="tabular-nums text-slate-500">· {durText}</span>}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="font-display text-2xl font-bold tracking-tight text-ink-900 sm:text-[1.75rem]">
+                      {lesson.title}
+                    </h1>
                     <Button
                       type="button"
                       size="sm"
-                      variant={completedSet.has(activeLessonMeta.lesson.id) ? "secondary" : "primary"}
-                      loading={busy}
-                      onClick={() => void markLessonComplete(activeLessonMeta.lesson.id)}
+                      variant={completedSet.has(lesson.id) ? "secondary" : "primary"}
+                      loading={busyAction === "complete"}
+                      disabled={busy && busyAction !== "complete"}
+                      onClick={() => void markLessonComplete(lesson.id)}
                     >
-                      {completedSet.has(activeLessonMeta.lesson.id) ? "Completed ✓" : "Mark complete"}
+                      {completedSet.has(lesson.id) ? "Completed ✓" : "Mark complete"}
                     </Button>
                   </div>
-                  {activeLessonMeta.lesson.learningObjective && (
-                    <p className="mt-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700">
-                      <strong>Objective:</strong> {activeLessonMeta.lesson.learningObjective}
-                    </p>
+                  {displayObjective && (
+                    <p className="text-sm leading-relaxed text-slate-600">{displayObjective}</p>
                   )}
                 </div>
 
@@ -806,10 +917,28 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
                       dangerouslySetInnerHTML={{ __html: activeLessonMeta.lesson.readingContent.sanitizedHtml }}
                     />
                   </article>
-                ) : activeLessonMeta.lesson.textContent ? (
-                  <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
-                    <MarkdownArticleViewer content={activeLessonMeta.lesson.textContent} />
+                ) : lesson.textContent && !scaffold.isLegacyScaffold ? (
+                  <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs">
+                    <MarkdownArticleViewer content={lesson.textContent} />
                   </article>
+                ) : !lesson.videoPlaybackUrl && !lesson.resourceArticle ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-4">
+                    <div className="flex items-start gap-3.5">
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
+                        {lessonIcon(lesson, true)}
+                      </div>
+                      <div className="min-w-0 space-y-1.5">
+                        <h2 className="font-display text-base font-semibold text-ink-900">
+                          {typeBadge === "Capstone project"
+                            ? "Capstone brief is being prepared"
+                            : "Lesson material coming soon"}
+                        </h2>
+                        <p className="max-w-xl text-sm leading-relaxed text-slate-600">
+                          Your mentor will publish the full {typeBadge.toLowerCase()} resources for this unit here. You can ask a question anytime using Ask Doubt above.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 ) : null}
 
                 {activeLessonMeta.lesson.resourceArticle && (
@@ -820,7 +949,8 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
                   </article>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* ASSIGNMENT WORKSPACE */}
             {active.kind === "assignment" && activeAssignment && (
@@ -866,8 +996,8 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
                     {aFiles.length > 0 && <p className="mt-1 text-xs text-emerald-700">{aFiles.length} file(s) attached</p>}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="secondary" loading={busy} onClick={() => void submitAssignment("DRAFT")}>Save draft</Button>
-                    <Button type="button" loading={busy} onClick={() => void submitAssignment("SUBMIT")}>Submit assignment</Button>
+                    <Button type="button" variant="secondary" loading={busyAction === "draft"} disabled={busy && busyAction !== "draft"} onClick={() => void submitAssignment("DRAFT")}>Save draft</Button>
+                    <Button type="button" loading={busyAction === "submit"} disabled={busy && busyAction !== "submit"} onClick={() => void submitAssignment("SUBMIT")}>Submit assignment</Button>
                   </div>
                 </div>
 
@@ -964,8 +1094,8 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="secondary" loading={busy} onClick={() => void submitProject("DRAFT")}>Save draft</Button>
-                    <Button type="button" loading={busy} onClick={() => void submitProject("SUBMIT")}>Submit for mentor evaluation</Button>
+                    <Button type="button" variant="secondary" loading={busyAction === "draft"} disabled={busy && busyAction !== "draft"} onClick={() => void submitProject("DRAFT")}>Save draft</Button>
+                    <Button type="button" loading={busyAction === "submit"} disabled={busy && busyAction !== "submit"} onClick={() => void submitProject("SUBMIT")}>Submit for review</Button>
                   </div>
                 </div>
 
@@ -1001,7 +1131,7 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
                       <h3 className="mt-1 font-semibold text-sm text-ink-900">{m.title}</h3>
                       <p className="text-xs text-slate-600">{formatDate(m.scheduledAt)} · {m.durationMin} min</p>
                     </div>
-                    <Button type="button" size="sm" onClick={() => void joinMeeting(m.id)} loading={busy}>
+                    <Button type="button" size="sm" onClick={() => void joinMeeting(m.id)} loading={busyAction === "join"} disabled={busy && busyAction !== "join"}>
                       Join session
                     </Button>
                   </div>
@@ -1009,18 +1139,28 @@ export default function CoursePlayer({ slug, initialLessonId }: { slug: string; 
               </div>
             )}
 
-            {/* Sticky Bottom Prev/Next Navigation Bar */}
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+            {/* Bottom Prev/Next Navigation Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
               {prevPane ? (
-                <Button type="button" variant="secondary" size="sm" onClick={() => setActive(prevPane)} className="gap-1">
-                  <ArrowBack fontSize="inherit" /> Previous
-                </Button>
+                <button
+                  type="button"
+                  onClick={() => setActive(prevPane)}
+                  className="inline-flex max-w-[46%] items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 hover:text-ink-900"
+                >
+                  <ArrowBack className="shrink-0" sx={{ fontSize: 15 }} />
+                  <span className="truncate">{getPaneLabel(prevPane)}</span>
+                </button>
               ) : <span />}
               {nextPane ? (
-                <Button type="button" size="sm" onClick={() => setActive(nextPane)} className="gap-1">
-                  Next unit <ArrowForward fontSize="inherit" />
-                </Button>
-              ) : <span className="text-xs text-slate-500">End of syllabus</span>}
+                <button
+                  type="button"
+                  onClick={() => setActive(nextPane)}
+                  className="inline-flex max-w-[48%] items-center gap-2 rounded-lg bg-brand-50 px-3 py-1.5 text-right text-xs font-semibold text-brand-800 transition hover:bg-brand-100"
+                >
+                  <span className="truncate">{getPaneLabel(nextPane)}</span>
+                  <ArrowForward className="shrink-0" sx={{ fontSize: 15 }} />
+                </button>
+              ) : <span className="text-xs font-medium text-slate-400">End of course</span>}
             </div>
           </div>
         </main>

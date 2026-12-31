@@ -179,7 +179,7 @@ export default function AdminNewCourseWizard() {
   const [uploadingArticleImage, setUploadingArticleImage] = useState(false);
   const [pickingArticleMedia, setPickingArticleMedia] = useState(false);
 
-  const [saving, setSaving] = useState(false);
+  const [savingAction, setSavingAction] = useState<"DRAFT" | "PUBLISHED" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Derived current sub-lesson
@@ -321,7 +321,7 @@ export default function AdminNewCourseWizard() {
       return;
     }
 
-    setSaving(true);
+    setSavingAction(status);
     setError(null);
 
     try {
@@ -386,7 +386,7 @@ export default function AdminNewCourseWizard() {
                 {
                   title: item.title,
                   type: lessonType,
-                  textContent: `### Topic Outline\n\n- **Type:** ${item.type}\n${item.type !== "VIDEO" && item.type !== "READING" && item.duration ? `- **Duration:** ${item.duration}\n` : ""}- **Mentor Scope:** ${item.mentorNotes}\n\n*Note for Mentor: Please author lesson material for this syllabus item.*`,
+                  textContent: null,
                 },
               ],
             };
@@ -448,7 +448,7 @@ export default function AdminNewCourseWizard() {
       if (err instanceof ApiError) setError(err.message);
       else setError("Could not create the course. Please try again.");
     } finally {
-      setSaving(false);
+      setSavingAction(null);
     }
   }
 
@@ -508,17 +508,19 @@ export default function AdminNewCourseWizard() {
             <Button
               variant="secondary"
               size="sm"
-              loading={saving}
+              loading={savingAction === "DRAFT"}
+              disabled={savingAction !== null}
               onClick={() => handleFinalSubmit("DRAFT")}
             >
-              Save as Draft
+              Save draft
             </Button>
             <Button
               size="sm"
-              loading={saving}
+              loading={savingAction === "PUBLISHED"}
+              disabled={savingAction !== null}
               onClick={() => handleFinalSubmit("PUBLISHED")}
             >
-              Publish Now
+              Publish course
             </Button>
           </div>
         )}
@@ -1349,11 +1351,20 @@ export default function AdminNewCourseWizard() {
               <ArrowBack fontSize="small" /> Back to Details
             </Button>
             <div className="flex gap-2">
-              <Button variant="secondary" loading={saving} onClick={() => handleFinalSubmit("DRAFT")}>
-                Save as Draft
+              <Button
+                variant="secondary"
+                loading={savingAction === "DRAFT"}
+                disabled={savingAction !== null}
+                onClick={() => handleFinalSubmit("DRAFT")}
+              >
+                Save draft
               </Button>
-              <Button loading={saving} onClick={() => handleFinalSubmit("PUBLISHED")}>
-                Publish Tutorial Resource
+              <Button
+                loading={savingAction === "PUBLISHED"}
+                disabled={savingAction !== null}
+                onClick={() => handleFinalSubmit("PUBLISHED")}
+              >
+                Publish resource
               </Button>
             </div>
           </div>
@@ -1533,117 +1544,156 @@ export default function AdminNewCourseWizard() {
                   className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4"
                 >
                   {/* Module Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                    <div className="flex-1 min-w-64">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-brand-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+                  <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span className="shrink-0 rounded-md bg-brand-600 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-white">
                           Week {modIdx + 1}
                         </span>
                         <input
                           id={`course-week-title-${mod.id}`}
                           type="text"
-                          value={mod.title}
+                          value={mod.title.replace(/^week\s*\d+\s*:\s*/i, "")}
                           onChange={(e) => {
                             const val = e.target.value;
                             setModules((prev) =>
                               prev.map((m) => (m.id === mod.id ? { ...m, title: val } : m)),
                             );
                           }}
-                          className="text-base sm:text-lg font-semibold text-ink-900 bg-transparent outline-none flex-1 focus:underline"
-                          placeholder="Week Module Title…"
+                          className="min-w-[12rem] flex-1 rounded-md bg-transparent px-1.5 py-0.5 text-base font-semibold text-ink-900 outline-none transition hover:bg-slate-50 focus:bg-slate-50 focus:ring-2 focus:ring-brand-500/20 sm:text-lg"
+                          placeholder="Module title (e.g. Foundations & Setup)"
                         />
-                        <button
-                          type="button"
-                          onClick={() => document.getElementById(`course-week-title-${mod.id}`)?.focus()}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                          aria-label={`Edit week ${modIdx + 1} name`}
-                          title="Edit week name"
-                        >
-                          <EditOutlined fontSize="small" />
-                        </button>
                       </div>
-                      <div className="mt-1.5 text-xs text-slate-500">
-                        <span>{mod.items.length} learning milestones</span>
-                      </div>
+                      <p className="mt-1 px-1 text-xs text-slate-500 tabular-nums">
+                        {mod.items.length} {mod.items.length === 1 ? "item" : "items"}
+                        {(() => {
+                          const mins = mod.items.reduce((acc, it) => {
+                            const m = it.expectedMinutes ?? Number((it.duration || "").match(/(\d+)/)?.[1] ?? 0);
+                            return acc + (Number.isFinite(m) ? m : 0);
+                          }, 0);
+                          if (!mins) return null;
+                          return mins >= 60
+                            ? ` · ${(mins / 60).toFixed(mins % 60 === 0 ? 0 : 1)} hr est.`
+                            : ` · ${mins} min est.`;
+                        })()}
+                      </p>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => setModules(modules.filter((m) => m.id !== mod.id))}
-                      className="text-slate-400 hover:text-danger text-xs font-semibold p-1"
-                      title="Remove Week"
+                      className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-danger"
+                      aria-label={`Remove week ${modIdx + 1}`}
+                      title={`Remove week ${modIdx + 1}`}
                     >
                       <DeleteOutlined fontSize="small" />
                     </button>
                   </div>
 
-                  {/* Module Items (Skeleton Cards) */}
-                  <div className="space-y-2.5">
+                  {/* Module Items (Clean Coursera-style Syllabus Rows) */}
+                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-white overflow-hidden">
                     {mod.items.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-5 text-center">
-                        <p className="text-xs text-slate-400">
-                          No learning milestones added to Week {modIdx + 1} yet. Click below to add a topic.
+                      <div className="py-6 text-center bg-slate-50/40">
+                        <p className="text-xs text-slate-500">
+                          No items in Week {modIdx + 1} yet.
                         </p>
                       </div>
                     ) : (
-                      mod.items.map((item, _itemIdx) => {
+                      mod.items.map((item) => {
                         const typeConfig = {
-                          VIDEO: { label: "Video Lecture", icon: <PlayCircle fontSize="small" className="text-rose-500" /> },
-                      READING: { label: "Reading Notes", icon: <MenuBook fontSize="small" className="text-blue-500" /> },
-                      ASSIGNMENT: { label: "Hands-on Project", icon: <Assignment fontSize="small" className="text-amber-500" /> },
-                      QUIZ: { label: "Assessment Quiz", icon: <Quiz fontSize="small" className="text-purple-500" /> },
-                      LIVE: { label: "Live Mentorship", icon: <Groups fontSize="small" className="text-emerald-500" /> },
-                    }[item.type];
+                          VIDEO: { icon: <PlayCircle fontSize="small" className="text-rose-500" /> },
+                          READING: { icon: <MenuBook fontSize="small" className="text-blue-600" /> },
+                          ASSIGNMENT: { icon: <Assignment fontSize="small" className="text-amber-600" /> },
+                          QUIZ: { icon: <Quiz fontSize="small" className="text-violet-600" /> },
+                          LIVE: { icon: <Groups fontSize="small" className="text-emerald-600" /> },
+                        }[item.type];
 
-                    return (
-                      <div
-                        key={item.id}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 transition hover:bg-slate-50"
-                      >
-                        <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                          <span className="mt-0.5 sm:mt-0 shrink-0">{typeConfig.icon}</span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-semibold text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded">
-                                {typeConfig.label}
-                              </span>
-                              <input
-                                id={`course-milestone-title-${item.id}`}
-                                type="text"
-                                value={item.title}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  setModules((prev) =>
-                                    prev.map((m) =>
-                                      m.id === mod.id
-                                        ? {
-                                            ...m,
-                                            items: m.items.map((i) =>
-                                              i.id === item.id ? { ...i, title: val } : i,
-                                            ),
-                                          }
-                                        : m,
-                                    ),
-                                  );
-                                }}
-                                className="font-semibold text-sm text-ink-900 bg-transparent outline-none flex-1 min-w-36 focus:underline"
-                                placeholder="Topic / Item title…"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => document.getElementById(`course-milestone-title-${item.id}`)?.focus()}
-                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-white hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                                aria-label="Edit milestone title"
-                                title="Edit milestone title"
-                              >
-                                <EditOutlined fontSize="small" />
-                              </button>
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex flex-col gap-2.5 px-3.5 py-3 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                          >
+                            <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                              <span className="mt-0.5 shrink-0 sm:mt-0">{typeConfig.icon}</span>
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <input
+                                  id={`course-milestone-title-${item.id}`}
+                                  type="text"
+                                  value={item.title}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setModules((prev) =>
+                                      prev.map((m) =>
+                                        m.id === mod.id
+                                          ? {
+                                              ...m,
+                                              items: m.items.map((i) =>
+                                                i.id === item.id ? { ...i, title: val } : i,
+                                              ),
+                                            }
+                                          : m,
+                                      ),
+                                    );
+                                  }}
+                                  className="w-full rounded px-1 py-0.5 text-sm font-semibold text-ink-900 bg-transparent outline-none transition hover:bg-white focus:bg-white focus:ring-2 focus:ring-brand-500/20"
+                                  placeholder="Lesson or milestone title"
+                                />
+                                <input
+                                  id={`course-mentor-note-${item.id}`}
+                                  type="text"
+                                  value={item.mentorNotes}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setModules((prev) =>
+                                      prev.map((m) =>
+                                        m.id === mod.id
+                                          ? {
+                                              ...m,
+                                              items: m.items.map((i) =>
+                                                i.id === item.id ? { ...i, mentorNotes: val } : i,
+                                              ),
+                                            }
+                                          : m,
+                                      ),
+                                    );
+                                  }}
+                                  className="w-full rounded px-1 py-0.5 text-xs text-slate-500 bg-transparent outline-none transition hover:bg-white focus:bg-white focus:text-slate-800 focus:ring-2 focus:ring-brand-500/20"
+                                  placeholder="Learning objective or brief (visible to mentors)"
+                                />
+                              </div>
                             </div>
-                            <div className="mt-1 flex items-center gap-1">
+
+                            <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+                              <select
+                                value={item.type}
+                                aria-label="Item type"
+                                onChange={(e) => {
+                                  const val = e.target.value as CourseMilestoneItem["type"];
+                                  setModules((prev) =>
+                                    prev.map((m) =>
+                                      m.id === mod.id
+                                        ? {
+                                            ...m,
+                                            items: m.items.map((i) =>
+                                              i.id === item.id ? { ...i, type: val } : i,
+                                            ),
+                                          }
+                                        : m,
+                                    ),
+                                  );
+                                }}
+                                className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
+                              >
+                                <option value="VIDEO">Video</option>
+                                <option value="READING">Reading</option>
+                                <option value="ASSIGNMENT">Project</option>
+                                <option value="QUIZ">Quiz</option>
+                                <option value="LIVE">Live session</option>
+                              </select>
+
                               <input
-                                id={`course-mentor-note-${item.id}`}
                                 type="text"
-                                value={item.mentorNotes}
+                                value={item.duration}
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   setModules((prev) =>
@@ -1652,111 +1702,41 @@ export default function AdminNewCourseWizard() {
                                         ? {
                                             ...m,
                                             items: m.items.map((i) =>
-                                              i.id === item.id ? { ...i, mentorNotes: val } : i,
+                                              i.id === item.id ? { ...i, duration: val } : i,
                                             ),
                                           }
                                         : m,
                                     ),
                                   );
                                 }}
-                                className="w-full text-xs text-slate-500 bg-transparent outline-none focus:text-slate-800"
-                                placeholder="Note for Mentor: e.g. Mentor records walkthrough with demo code"
+                                className="h-8 w-20 rounded-lg border border-slate-200 bg-white px-2 text-center text-xs font-medium text-slate-700 tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
+                                placeholder="30 min"
+                                aria-label={`${item.type.toLowerCase()} duration`}
                               />
+
                               <button
                                 type="button"
-                                onClick={() => document.getElementById(`course-mentor-note-${item.id}`)?.focus()}
-                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-white hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                                aria-label="Edit mentor note"
-                                title="Edit mentor note"
+                                onClick={() => {
+                                  setModules((prev) =>
+                                    prev.map((m) =>
+                                      m.id === mod.id
+                                        ? { ...m, items: m.items.filter((i) => i.id !== item.id) }
+                                        : m,
+                                    ),
+                                  );
+                                }}
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-danger"
+                                aria-label="Delete item"
+                                title="Delete item"
                               >
-                                <EditOutlined fontSize="small" />
+                                <DeleteOutlined sx={{ fontSize: 16 }} />
                               </button>
                             </div>
                           </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                          <select
-                            value={item.type}
-                            onChange={(e) => {
-                              const val = e.target.value as CourseMilestoneItem["type"];
-                              setModules((prev) =>
-                                prev.map((m) =>
-                                  m.id === mod.id
-                                    ? {
-                                        ...m,
-                                        items: m.items.map((i) =>
-                                          i.id === item.id
-                                            ? {
-                                                ...i,
-                                                type: val,
-                                                duration:
-                                                  val === "VIDEO" || val === "READING"
-                                                    ? ""
-                                                    : i.duration,
-                                              }
-                                            : i,
-                                        ),
-                                      }
-                                    : m,
-                                ),
-                              );
-                            }}
-                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 outline-none"
-                          >
-                            <option value="VIDEO">Video</option>
-                            <option value="READING">Reading</option>
-                            <option value="ASSIGNMENT">Project</option>
-                            <option value="QUIZ">Quiz</option>
-                            <option value="LIVE">Live Session</option>
-                          </select>
-
-                          {item.type !== "VIDEO" && item.type !== "READING" && (
-                            <input
-                              type="text"
-                              value={item.duration}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setModules((prev) =>
-                                  prev.map((m) =>
-                                    m.id === mod.id
-                                      ? {
-                                          ...m,
-                                          items: m.items.map((i) =>
-                                            i.id === item.id ? { ...i, duration: val } : i,
-                                          ),
-                                        }
-                                      : m,
-                                  ),
-                                );
-                              }}
-                              className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1 text-center text-xs font-semibold text-slate-700 outline-none"
-                              placeholder="Duration"
-                              aria-label={`${item.type.toLowerCase()} duration`}
-                            />
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setModules((prev) =>
-                                prev.map((m) =>
-                                  m.id === mod.id
-                                    ? { ...m, items: m.items.filter((i) => i.id !== item.id) }
-                                    : m,
-                                ),
-                              );
-                            }}
-                            className="text-slate-400 hover:text-danger p-1"
-                            title="Delete topic"
-                          >
-                            <DeleteOutlined sx={{ fontSize: 16 }} />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
+                        );
+                      })
+                    )}
+                  </div>
 
                 <button
                   type="button"
@@ -1778,7 +1758,6 @@ export default function AdminNewCourseWizard() {
                 >
                   <Add sx={{ fontSize: 16 }} /> Add item to week {modIdx + 1}
                 </button>
-              </div>
             </div>
           ))
         )}
@@ -1808,11 +1787,20 @@ export default function AdminNewCourseWizard() {
               <ArrowBack fontSize="small" /> Back to Course Details
             </Button>
             <div className="flex gap-2">
-              <Button variant="secondary" loading={saving} onClick={() => handleFinalSubmit("DRAFT")}>
-                Save as Draft
+              <Button
+                variant="secondary"
+                loading={savingAction === "DRAFT"}
+                disabled={savingAction !== null}
+                onClick={() => handleFinalSubmit("DRAFT")}
+              >
+                Save draft
               </Button>
-              <Button loading={saving} onClick={() => handleFinalSubmit("PUBLISHED")}>
-                Publish Paid Course
+              <Button
+                loading={savingAction === "PUBLISHED"}
+                disabled={savingAction !== null}
+                onClick={() => handleFinalSubmit("PUBLISHED")}
+              >
+                Publish course
               </Button>
             </div>
           </div>
